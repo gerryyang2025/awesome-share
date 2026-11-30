@@ -2,7 +2,7 @@
 layout: post
 title:  "Google Antigravity：把编程智能体放进指挥中心"
 date:   2026-11-30 19:22:19 +0800
-last_modified_at: 2026-11-30 19:35:48 +0800
+last_modified_at: 2026-11-30 19:45:46 +0800
 description: "介绍 Google Antigravity 的产品定位、四条使用入口、制品与权限、安装示例、开放地区与中国大陆资格、收费档位，以及和 Codex、Claude Code、Cursor 的差别。"
 categories: AI
 tags:
@@ -15,7 +15,7 @@ tags:
 * Do not remove this line (it will not be displayed)
 {:toc}
 
-> 配额、模型和地区以这些页面为准。[Antigravity](https://antigravity.google/) 是产品入口。[Get started](https://antigravity.google/docs/getting-started) 写安装和各条入口。[Plans](https://antigravity.google/docs/plans/) 与 [Pricing](https://antigravity.google/pricing/) 写配额，[Models](https://antigravity.google/docs/models/) 写每个方案能选哪些模型，[FAQ](https://antigravity.google/docs/faq/) 写地区、年龄和账号类型，[Permissions](https://antigravity.google/docs/permissions) 写沙箱和四档预设。2026 年 10 月 5 日更新的 [使用入门 Codelab](https://codelabs.developers.google.com/getting-started-google-antigravity?hl=zh-cn) 把项目、斜杠命令、定时任务、MCP、制品和技能走了一遍。个人方案的美元标价见 [Google AI 订阅页](https://gemini.google/us/subscriptions/)。终端仓库见 [antigravity-cli](https://github.com/google-antigravity/antigravity-cli)。Codex、Claude Code 和 Cursor 的用法见站内 [Codex in Action]({% post_url 2026-04-03-codex-in-action %})、[Claude Code in Action]({% post_url 2025-08-06-claude-code-in-action %}) 和 [Cursor in Action]({% post_url 2025-03-11-cursor-in-action %})。
+> 配额、模型和地区以这些页面为准。[Antigravity](https://antigravity.google/) 是产品入口。[Get started](https://antigravity.google/docs/getting-started) 写安装和各条入口。[Plans](https://antigravity.google/docs/plans/) 与 [Pricing](https://antigravity.google/pricing/) 写配额，[Models](https://antigravity.google/docs/models/) 写每个方案能选哪些模型，[FAQ](https://antigravity.google/docs/faq/) 写地区、年龄和账号类型，[Permissions](https://antigravity.google/docs/permissions) 写沙箱和四档预设。2026 年 10 月 5 日更新的 [使用入门 Codelab](https://codelabs.developers.google.com/getting-started-google-antigravity?hl=zh-cn) 把项目、斜杠命令、定时任务、MCP、制品和技能走了一遍。个人方案的美元标价见 [Google AI 订阅页](https://gemini.google/us/subscriptions/)。试用、家庭共享和每项功能的年龄、地区限制，见 [Google One 福利限制](https://support.google.com/googleone/answer/16105039?hl=zh-Hans)。终端仓库见 [antigravity-cli](https://github.com/google-antigravity/antigravity-cli)。Codex、Claude Code 和 Cursor 的用法见站内 [Codex in Action]({% post_url 2026-04-03-codex-in-action %})、[Claude Code in Action]({% post_url 2025-08-06-claude-code-in-action %}) 和 [Cursor in Action]({% post_url 2025-03-11-cursor-in-action %})。
 
 Google Antigravity 是 Google 的**智能体式开发平台**。人下达一个任务，智能体自己规划、改代码、跑命令，并用浏览器把结果看一遍。2025 年 11 月 18 日它和 Gemini 3 同一天公开预览。2026 年 5 月 19 日的 Google I/O 上，它扩成一套可以离开编辑器独立运行的产品：桌面指挥中心、终端、Python SDK，以及装进现有编辑器的扩展。最初那个编辑器继续单独发行，名字是 **Antigravity IDE**。
 
@@ -376,7 +376,7 @@ Antigravity 不单独卖订阅。个人配额挂在 Google AI 方案上，组织
 - 亚洲：文莱、土耳其
 - 大洋洲和南极：南极洲、赫德岛和麦克唐纳群岛、新喀里多尼亚、皮特凯恩群岛、美国本土外小岛屿、瓦利斯和富图纳
 
-土耳其是这份名单里人口最多的一个。人在伊斯坦布尔可以按 FAQ 使用 Antigravity 的免费档，不能在 Google One 里升级到 Pro 或 Ultra。中国大陆、香港、澳门不在这 31 个里：它们不在 Antigravity 的产品名单上，还没到「能用但不能升级」这一步。
+土耳其是这份名单里人口最多的一个。人在伊斯坦布尔可以用免费档，但不能在 Google One 里升到 Pro 或 Ultra。中国大陆、香港、澳门不在这 31 个里，因为它们不在 Antigravity 的产品名单上，登录时就会被拦住。
 
 订阅本身还有年龄门槛。Antigravity 要求满 18 岁；Google One 会员页也写明可能有年满 18 周岁的限制，并且会员权益会随账号和国家或地区变化，部分功能在某些国家或地区不提供。Workspace 或 Cloud Identity 管的账号买不了挂在个人 Google One 上的 Pro / Ultra，这一点见上面的登录说明。
 
@@ -402,7 +402,60 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 
 点数按 Gemini Enterprise 的消费价格，结合模型和这次请求的复杂度扣减。免费档没有这条超额通道，也**不能自带 API 密钥或自带端点**来加配额。文档写明目前不支持 BYOK，也不支持用单独合同做组织档；组织要用，就走上面的 Enterprise 或按量。
 
-试用 Pro 的配额和模型都低于已付费 Pro。会员页下方还有学生入口：符合条件时可以免费使用 Google AI Plus 一年；页上写明，这段时间结束后若继续升级，权益里可以包含 YouTube Premium 以及 Google AI Pro 套餐。美国学生说明里，Google AI Pro 的试用结束之后按 US$19.99 / 月续费。学生资格、学校所在地和是否包含 Antigravity 的更高配额，以结算页当时的条款为准。
+## 买了之后，每项福利能用到哪
+
+[Google One 福利限制](https://support.google.com/googleone/answer/16105039?hl=zh-Hans) 开头有四条，对所有方案都算：
+
+- 有的福利不能分给家庭成员。
+- 有的功能要等一段时间，才会对所有人开放。
+- 试用期间，付费里的功能可能被限制，或者直接没有。帮助页点了名：**试用会员用不了 Antigravity、Colab、YouTube Premium 和 YouTube Premium Lite。**
+- 每个方案都会多给存储，云端硬盘、Gmail 和相册一起用。
+
+### Antigravity
+
+中文帮助里，Antigravity 这一条是这样写的：
+
+- 要满 **18 岁**。
+- 提示词和指令**支持英语**。代码可以用别的语言。2026 年 10 月的中文 Codelab 里用中文聊过，你的账号能不能用中文，打开客户端试一句就知道。
+- 它是 **Windows、macOS、Linux 上的桌面应用**。安装文档里还有命令行、编辑器插件和 Googlebook。
+- **Google One 试用会员不能用。** 会员页上就算写着 Pro，只要还在试用，就没有 Antigravity。
+- **Gemini 4 Argon**，以及 Vertex AI Model Garden 里的第三方模型，只给 **Google AI Ultra** 和 **已经付费的 Google AI Pro**。
+- 当时有没有空余算力，不保证。每 5 小时的额度和每周上限都会变。
+
+同一条的英文帮助写得更宽：Carbon、Neon、Argon 三款、远程智能体，以及 Model Garden 里的第三方模型，除了 Ultra 和已付费的 Pro，还多了一种人，就是买高端设备时附带的 AI Pro 试用。中文页没有写 Carbon、Neon 和这种设备试用。你账号里实际能选哪些，看模型选择器。模型页写 Argon 在 2026-11-30 下线，帮助页还把它列在付费才能用的模型里。下线之后看模型页。
+
+学生如果符合条件，可以免费用一年 Google AI Plus。会员页写，一年结束后如果升级，可以带上 YouTube Premium 和 Google AI Pro。美国的学生说明里，Pro 试用结束后按每月 US$19.99 续费。这一年如果在账号里显示成试用，Antigravity 不包含在内。
+
+### 同一份会员里的其他功能
+
+下面这些也在同一页。年龄、国家和能不能分给家里人，各不相同。
+
+| 功能 | 谁能用 | 还有什么限制 |
+| --- | --- | --- |
+| Chrome 自动浏览 | 满 18 岁，美国和印度 | Chrome 144 或更高，要登录 Chrome。买完要重启浏览器 |
+| Chrome 里的 Gemini | 满 18 岁，美国和印度 | |
+| Deep Research | 满 18 岁 | 电脑和手机都能用，要登录 Gemini |
+| Gemini 应用 | 满 13 岁，或当地规定的年龄 | 语言看具体功能 |
+| Gemini 里的任务 | 满 18 岁 | 要打开活动记录，另有用量上限 |
+| 地球里的 Gemini | 满 13 岁，或当地规定的年龄 | 只有美国的网页版 |
+| Gmail、文档等里的 Gemini | 满 18 岁 | 只支持一部分语言。Vids 有些功能德国没有 |
+| Android Studio 里的 Gemini | 满 18 岁 | 中文帮助写：Argon 和 Model Garden 的第三方模型，只给 Ultra 和已付费的 Pro |
+| AI Studio | 满 18 岁 | 托管智能体要付费的 API 密钥。把「构建」出来的应用发出去，要有 Cloud Run 和付费的 Gemini API 密钥 |
+| Colab | 满 18 岁，用网页 | 只给家庭方案的管理员。试用会员没有 |
+| Flow | 满 18 岁 | 开放国家另有一份名单 |
+| Notebook | 满 13 岁 | 180 多个国家，一部分语言。功能看档位和地区 |
+| Home Premium 标准版 | Pro | 手机上用。具体功能看设备和你住的地方 |
+| Home Premium 高级版 | 符合条件的 Pro 和 Ultra | 要在 Google One 里另行激活。功能同样看设备和居住地 |
+| 相册的生成式功能 | 基础功能 13 岁；改照片风格、改视频风格、图生视频的文字提示要满 18 岁 | 只在一部分地区，用在 Android、iPhone 和 iPad |
+| Dreambeans | 满 18 岁，美国，英语 | Android、iPhone、iPad。伊利诺伊州和得克萨斯州不能连上相册 |
+| Playground | 满 18 岁，美国，英语 | |
+| Project Genie | 满 18 岁 | 算力不保证 |
+| Google TV 创作中心 | 满 18 岁，美国 | 装在支持 Gemini 的 TCL Google TV 上 |
+| 搜索里的「AI 查价」 | 美国，英语，已登录 | 网页、Android、iOS。搜索记录要好用，得打开网络与应用活动 |
+| 商店抵用金 | 澳大利亚、加拿大、德国、英国、美国 | 只给方案管理员，试用没有。用来买符合条件的硬件和配件，有上限 |
+| YouTube Premium | 满 13 岁，或当地规定的年龄 | Ultra 送个人方案。Plus 的 2 TB 档，以及 Pro 的 5 TB 或 10 TB 档，可以打折加购 |
+| YouTube Premium Lite | 满 13 岁，或当地规定的年龄 | 一部分已付费的 Pro 自动带上，不用再激活。试用转成付费之前没有。只给管理员，不能分给家里人，别人也不会因此少看广告 |
+| Workspace 高级功能 | 多个国家，名单另计 | Meet 的增强功能要求设备达标。Vids 有些功能德国没有 |
 
 # 和 Codex、Claude Code、Cursor 放在哪
 
@@ -458,7 +511,7 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 
 **数据。** 首次进入时的「Help us improve Antigravity」默认勾选，允许 Google 收集交互数据以改进产品。设置里可以退出，CLI 也有同一条说明。智能体会执行命令、碰文件，仓库里的秘密用 Deny 规则挡住 `.ssh`、凭证目录和 `.env`。
 
-**语言。** FAQ 写明支持公开的文本语言和框架，点名了 C、C++、Go、Java、JavaScript、TypeScript、Python、Rust、Kotlin、Swift、SQL，也点到了 COBOL 和 FORTRAN。Google One 的 Ultra 帮助页仍有一句「提示词和指令只能采用英语」；2026 年 10 月的中文 Codelab 则直接用中文和智能体对话。以你账号里的实际行为为准，并对照帮助页那一句是否还在。
+**语言。** 代码可以用很多语言。FAQ 点了 C、C++、Go、Java、JavaScript、TypeScript、Python、Rust、Kotlin、Swift、SQL，也点了 COBOL 和 FORTRAN。中文的 [Google One 福利限制](https://support.google.com/googleone/answer/16105039?hl=zh-Hans) 写的是：提示词和指令支持英语。2026 年 10 月的中文 Codelab 里用中文聊过。你的账号能不能用中文，打开客户端试一句就知道。
 
 **客户端会阻止休眠。** 智能体还在跑时，电脑不会睡。长任务放在不需要合盖的机器上，或先确认这一轮可以中断。
 
@@ -481,6 +534,7 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 - [开发者博客：发布说明](https://developers.googleblog.com/build-with-google-antigravity-our-new-agentic-development-platform/)（2025-11-20）
 - [Google AI 订阅](https://gemini.google/us/subscriptions/)
 - [Google One：Ultra 与 Antigravity 配额](https://support.google.com/googleone/answer/16286513?hl=zh-Hans)
+- [Google One 福利限制](https://support.google.com/googleone/answer/16105039?hl=zh-Hans)
 - [关联国家/地区更改](https://policies.google.com/country-association-form)
 - [开发者论坛：Antigravity 分区](https://discuss.ai.google.dev/c/antigravity/64)
 
