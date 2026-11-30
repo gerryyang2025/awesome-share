@@ -2,16 +2,13 @@
 layout: post
 title:  "《智能简史》读书笔记：五次突破怎样叠出人脑"
 date:   2026-11-26 15:52:10 +0800
-last_modified_at: 2026-11-26 17:02:10 +0800
+last_modified_at: 2026-11-30 20:06:58 +0800
 description: "按麦克斯·班尼特《智能简史》的章节，整理转向、强化、模拟、心智化和语言五次突破，以及多巴胺、新皮质和大语言模型各自落在哪一层。"
 categories: AI
 tags:
   - 智能简史
   - 神经科学
   - 强化学习
-image:
-  path: /assets/images/202611/brief-history-five-breakthroughs.jpg
-  alt: 五次突破从转向叠到语言
 math: true
 ---
 
