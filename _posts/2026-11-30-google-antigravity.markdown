@@ -2,7 +2,7 @@
 layout: post
 title:  "Google Antigravity：把编程智能体放进指挥中心"
 date:   2026-11-30 19:22:19 +0800
-last_modified_at: 2026-11-30 19:45:46 +0800
+last_modified_at: 2026-12-01 12:41:10 +0800
 description: "介绍 Google Antigravity 的产品定位、四条使用入口、制品与权限、安装示例、开放地区与中国大陆资格、收费档位，以及和 Codex、Claude Code、Cursor 的差别。"
 categories: AI
 tags:
@@ -349,7 +349,10 @@ Gemini 网页版的国家名单是另一份。[Gemini 帮助中心](https://supp
 1. 在浏览器里只登录准备用来开 Antigravity 的那个 Google 账号。同时登着多个账号时，先切换过去。
 2. 打开 [Google 服务条款](https://policies.google.com/terms)，找到「国家/地区版本」（英文界面是 Country version）。这一行才是账号关联地区。
 3. 这一行如果是中国大陆、香港或澳门，按 FAQ，这个账号现在不能用 Antigravity。
-4. 显示的地区和你**实际居住**的支持地区不一致时，用同一个账号提交 [关联国家/地区更改](https://policies.google.com/country-association-form)。Google 会审核，不会马上改完，也可能因材料不足维持原样。改完之后再回到服务条款页确认那一行已经变了，然后再装客户端。
+4. 显示的地区和你**实际居住**的支持地区不一致时，用同一个账号提交 [关联国家/地区更改](https://policies.google.com/country-association-form)。Google 会审核，不会马上改完，也可能因材料不足维持原样。通过之后，支持邮件会写明改之前的国家，以及现在的国家。再打开服务条款页，确认「国家/地区版本」和邮件里的现在这一行一样，然后再装客户端。
+
+![关联地区改完后的支持邮件](/assets/images/202611/antigravity-country-email.png){: width="760" }
+*图：申请通过后，邮件会列出改之前和现在的国家或地区。*
 
 这张表单改的是服务条款上的关联地区。Play 商店国家和付款资料里的国家是另外两处设置，改其中一处不会自动改另一处。Google 的隐私与条款说明里，新账号按创建时所在地关联；账号满一年后，按过去一年里最常使用 Google 服务的地方关联；搬家后自动更新可能要大约一年。人如果并不居住在支持地区，论坛回复的结论是目前没有另一条正式通道。
 
@@ -385,7 +388,12 @@ Antigravity 不单独卖订阅。个人配额挂在 Google AI 方案上，组织
 已登录的 [Google One AI 会员页](https://one.google.com/ai) 在「按月」下一栏给出三张卡。页面上的金额是美元，税、本币和促销以你账号打开时的结算页为准。同一页的「包年」开关写着立省 16%，下面这张图停在按月，所以没有把年付折算进表里。
 
 ![Google One 上的 Plus、Pro 和 Ultra 月付](/assets/images/202611/google-one-ai-plans.png){: width="760" }
-*图：按月的三档。Plus 有三个月的试用价，之后回到标价；Pro 和 Ultra 的卡片都写明包含更高的 Antigravity 使用权限。来源：[Google One AI 会员页](https://one.google.com/ai)。*
+*图：按月的三档，美元标价。Plus 有三个月的优惠价，之后回到标价。Pro 和 Ultra 的卡片写明包含更高的 Antigravity 使用权限。来源：[Google One AI 会员页](https://one.google.com/ai)。*
+
+同一档的价钱跟着付款渠道走，不跟上面这张美元表走。下面这张是用 Google Play 结账时的港币价格：Plus 卡片上前三个月是 HK$10 / 月，之后是 HK$38 / 月；Ultra 起价 HK$799 / 月。Play 的扣款说明写得更细：今天起收 HK$10.00 / 月，2027 年 2 月 28 日起收 HK$38.05 / 月，并会在优惠价结束前 7 天提醒。服务条款上的国家和这里的货币可以不是同一个：确认邮件改的是关联地区，结账页显示的是 Play 商店用的货币。
+
+![用 Google Play 支付的港币月费](/assets/images/202611/google-one-hk-checkout.png){: width="760" }
+*图：Plus 走 Play 订阅。前三个月是优惠价，之后回到标价。*
 
 | 档位 | 这张月付卡上的价格 | 配额怎么刷新 | 和 Antigravity 相关的部分 |
 | --- | --- | --- | --- |
@@ -403,6 +411,11 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 点数按 Gemini Enterprise 的消费价格，结合模型和这次请求的复杂度扣减。免费档没有这条超额通道，也**不能自带 API 密钥或自带端点**来加配额。文档写明目前不支持 BYOK，也不支持用单独合同做组织档；组织要用，就走上面的 Enterprise 或按量。
 
 ## 买了之后，每项福利能用到哪
+
+付款成功后，Google One 会先弹出一张「新会员已生效」的清单，告诉你这次打开了什么。下面这张是 Plus 这一档：Gemini 的用量是该方案的两倍，模型仍是 Hydrogen；另外有 Flow、搜索里的 Nano Banana、Gmail 里的 Gemini，以及 Flow Music。清单上没有 Antigravity。这和前面的表一致：Plus 加的是 Gemini 用量，不加 Antigravity 每 5 小时刷新的那一档。
+
+![新会员生效后列出这次打开的功能](/assets/images/202611/google-one-welcome.png){: width="480" }
+*图：Plus 生效后的清单。上面是 Gemini、Flow、搜索、Gmail 和 Flow Music。*
 
 [Google One 福利限制](https://support.google.com/googleone/answer/16105039?hl=zh-Hans) 开头有四条，对所有方案都算：
 
