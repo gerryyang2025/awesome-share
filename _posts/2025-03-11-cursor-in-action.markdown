@@ -2,19 +2,60 @@
 layout: post
 title:  "Cursor in Action"
 date:   2025-03-11 12:30:00 +0800
-last_modified_at: 2026-06-26 09:54:47 +0800
+last_modified_at: 2026-12-02 15:01:18 +0800
 categories: ML
 tags:
   - Cursor
+  - Grok Build
   - Machine Learning
-
 ---
 
 * Do not remove this line (it will not be displayed)
 {:toc}
 
+> **品牌更名说明（2026 年 11 月 30 日）**：SpaceX 在 2026 年 8 月完成对 Cursor 的收购后，SpaceXSI 与 Cursor 团队于 2026 年 11 月 30 日发布[官方公告](https://grok.com/news/cursor-is-now-grok-build)，将 Cursor 正式更名为 **Grok Build**。原有 IDE 界面、Agent 会话和第三方模型支持均保持不变；本文正文沿用原名 `Cursor` 记录自 2025 年 3 月以来的功能与实践，其核心用法在更名后的 Grok Build 中依然适用。
+{: .prompt-info }
+
 
 # 背景介绍
+
+## 从 Cursor 到 Grok Build：收购与品牌整合（2026 年 11 月）
+
+![Cursor 更名为 Grok Build](/assets/images/202612/cursor-is-now-grok-build.png){: width="760" }
+*图：Grok Build 官方品牌视觉，沿用原 Cursor 立方体图标。来源：[Cursor is now Grok Build](https://grok.com/news/cursor-is-now-grok-build)。*
+
+2026 年 11 月 30 日，SpaceX 旗下超级智能部门 SpaceXSI 与 Cursor 团队发布联合公告 [Cursor is now Grok Build](https://grok.com/news/cursor-is-now-grok-build)，宣布将双方的 AI 编程产品统一整合至 **Grok Build** 品牌下。原 Cursor 桌面应用更名为 **Grok Build** 桌面端，并继续沿用原有的 Cursor 立方体图标；SpaceXSI 原有的终端编程工具 **Grok Build TUI** 则作为配套的命令行产品，在底层换用升级版 Cursor Agent 引擎并加入第三方模型支持。
+
+这次更名是 SpaceX 收购 Cursor 后的品牌与产品整合结果，关键时间节点如下：
+
+1. **2026 年 4 月**：Cursor（母公司 Anysphere）与 SpaceX 的 AI 团队（SpaceXAI，后更名为 SpaceXSI）宣布合作，借助后者的 GPU 算力集群加速编程模型训练。
+2. **2026 年 6 月 16 日**：SpaceX 与 Anysphere 签署合并协议，计划通过全股票交易完成收购。
+3. **2026 年 8 月 14 日**：收购正式交割。根据 SpaceX 当日向美国 SEC 提交的 [Form 8-K 公告](https://www.sec.gov/Archives/edgar/data/1181412/000162828026056945/spcx-20260814.htm)，本次全股票交易对 Anysphere 的隐含股权估值为 600 亿美元，Cursor 成为 SpaceX 的全资子公司（详见官方博客 [Cursor is now a part of SpaceX](https://cursor.com/blog/joining-spacex)）。此后，Cursor 与 SpaceXSI 的产品和机器学习团队完成合并。
+4. **2026 年 11 月 30 日**：合并后的团队将全线产品统一归入 **Grok** 品牌体系，Cursor 正式更名为 **Grok Build**。
+
+在统一后的 Grok 产品矩阵中，五条产品线的定位如下：
+
+| 产品名称 | 官方定位 |
+| --- | --- |
+| **Grok** | 通用对话助手 |
+| **Grok Build** | 面向开发者与企业团队的 AI 编程应用（覆盖桌面端、Web 端与终端 TUI） |
+| **Grok Bot** | 面向通用知识工作的 AI 协作伙伴 |
+| **Grok API** | 语音、图像等开放 API 服务 |
+| **Grok Origin** | 面向 Agent 优先工作流的代码托管仓库 |
+
+对既有 Cursor 用户而言，此次更名带来的体验延续与核心升级主要体现在三个方面：
+
+- **核心体验保持不变**：官方公告明确说明，原有 IDE、用户的历史 Agent 会话以及第三方模型支持均按原方式运行，不会因为品牌切换而中断既有工作流。
+- **桌面端重构 Agents Window**：团队从零重写了用于与 Agent 协作的主界面 **Agents Window**，不再依赖 VS Code 内部架构，并将重负载计算移至独立 worker 线程，以支撑并行管理数十乃至数百个 Agent。根据官方公告，新版 Agents Window 加载更快、内存占用更低、交互响应速度达到旧版的 3 倍，长对话切换近乎瞬时；该窗口于 2026 年 11 月 30 日开启公测，Web 端同步运行在同一套底层架构上。同期新增的桌面端能力还包括支持多人共享上下文的 **Projects**、一键发布托管的 **Apps**、用于自建 Agent 的 **Agents SDK**、支持本地与云端虚拟机的 **Computer use**，以及笔记本合盖后仍持续执行的 **Agents over SSH**。
+- **终端工具 Grok Build TUI 融合**：Grok Build TUI 保留原有的终端界面，在底层切换为升级版 Cursor Agent 引擎，新增 Anthropic、Google 及开源第三方模型支持、并行拆解与汇总任务的 Code mode 与工作流、跨会话动态记忆（Dynamic memory）、Subagent 间直接通信、通过移动端远程操控本地会话，以及 `/import-claude`、`/resume-claude`、`/resume-codex` 等配置与会话迁移命令。
+
+![Grok Build Agents Window 界面示意](/assets/images/202612/grok-build-og.png){: width="760" }
+*图：Grok Build 桌面端 Agents Window 任务执行与文件变更审查界面。来源：[Grok Build 产品页](https://grok.com/product/build)。*
+
+> **外部集成迁移提醒**：根据官方公告与 [Cursor 论坛通知](https://forum.cursor.com/t/cursor-is-now-grok-build/179623)，自 **2026 年 12 月 7 日**起，在 Slack、GitHub、Linear、Jira 等外部应用中触发 Agent 时，需将原有的 `@Cursor` 替换为 `@Build`；命令行和 API 自动化脚本中调用 `agent` 的命令保持兼容。新版文档参见 [SpaceXSI Docs - Grok Build](https://docs.grok.com/build)。
+{: .prompt-warning }
+
+## Cursor 早期起源
 
 > Built to make you extraordinarily productive, **Cursor** is the best way to code with AI.
 
@@ -1630,6 +1671,10 @@ It’s said to output code at lightning speed, reason through large contexts, an
 
 # Refer
 
+* [Cursor is now Grok Build（官方更名公告）](https://grok.com/news/cursor-is-now-grok-build)
+* [Grok Build 产品页](https://grok.com/product/build)
+* [Grok Build 官方文档（SpaceXSI Docs）](https://docs.grok.com/build)
+* [Cursor is now a part of SpaceX](https://cursor.com/blog/joining-spacex)
 * https://github.com/getcursor/cursor
 * https://www.cursor.com/features
 * https://www.cursor.com/en
