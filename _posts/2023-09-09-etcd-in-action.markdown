@@ -2,7 +2,7 @@
 layout: post
 title:  "ETCD in Action"
 date:   2023-09-09 09:00:00 +0800
-last_modified_at: 2026-11-20 10:55:12 +0800
+last_modified_at: 2026-12-02 15:58:29 +0800
 categories: ETCD
 tags:
   - ETCD
@@ -1570,6 +1570,9 @@ type EventHistory struct {
 * 当产生一个事件时，etcd 首先需要从 map 查找是否有 watcher 监听了单 key，其次它还需要从区间树找出与此 key 相交的所有区间，然后从区间的值获取监听的 watcher 集合。
 
 * **区间树**支持快速查找一个 key 是否在某个区间内，时间复杂度 $$O(\log N)$$，**因此 etcd 基于 map 和区间树实现了 watcher 与事件快速匹配，具备良好的扩展性**。
+
+> **延伸阅读**：关于 etcd Watch API 对外承诺的六项事件接口约定（`Ordered`、`Unique`、`Reliable`、`Atomic`、`Resumable`、`Bookmarkable`）以及 Watch 不保证线性一致性的边界说明，见下文 [Watch APIs 接口约定](#watch-apis)。
+{: .prompt-info }
 
 
 ## 事务：如何安全地实现多 key 操作
@@ -4385,14 +4388,33 @@ For example, consider a client completing a write at time point 1 (t1). A client
 
 Watches make guarantees about events:
 
-* **Ordered** - events are ordered by revision. An event will never appear on a watch if it precedes an event in time that has already been posted.
+* **Ordered** - events are ordered by revision. An event will never appear on a watch if it precedes an event in time that has already been posted. For transactions without nested TXNs, the order of generated events is guaranteed to be the same as in its list of operations. For transactions with nested TXNs, the order of generated events is not specified.
 * **Unique** - an event will never appear on a watch twice.
-* **Reliable** - a sequence of events will never drop any subsequence of events within the available history window. If there are events ordered in time as a < b < c, then if the watch receives events a and c, it is guaranteed to receive b as long b is in the available history window.
+* **Reliable** - a sequence of events will never drop any subsequence of events within the available history window. If there are events ordered in time as $$a < b < c$$, then if the watch receives events $$a$$ and $$c$$, it is guaranteed to receive $$b$$ as long as $$b$$ is in the available history window.
 * **Atomic** - a list of events is guaranteed to encompass complete revisions. Updates in the same revision over multiple keys will not be split over several lists of events.
 * **Resumable** - A broken watch can be resumed by establishing a new watch starting after the last revision received in a watch event before the break, so long as the revision is in the history window.
 * **Bookmarkable** - Progress notification events guarantee that all events up to a revision have been already delivered.
 
 **etcd does not ensure linearizability for watch operations. Users are expected to verify the revision of watch events to ensure correct ordering with other operations.**
+
+> **重要说明：Watch APIs 接口约定（参考 [etcd v3.5 API guarantees — Watch APIs](https://etcd.io/docs/v3.5/learning/api_guarantees/#watch-apis)）**
+>
+> etcd 的 Watch API 针对推送给客户端的事件流提供以下六项核心保证：
+>
+> - **Ordered（有序性）**：Watch 推送的事件严格按照集群的 `revision` 递增排序。一旦某个事件已经被推送给客户端，Watch 就不会再推送时间上早于该事件的旧事件。对于不含嵌套事务（nested TXN）的事务操作，Watch 生成的事件顺序与事务操作列表中的声明顺序一致；对于包含嵌套事务的事务操作，etcd 不规定其生成事件的顺序。
+> - **Unique（唯一性）**：同一个事件不会在同一个 Watch 中重复出现两次。
+> - **Reliable（可靠性）**：在可用的历史版本窗口（未被 compaction 压缩的范围）内，Watch 推送的事件序列不会丢弃任何子序列。如果三个事件按时间顺序满足 $$a < b < c$$，并且 Watch 已经收到了事件 $$a$$ 和事件 $$c$$，只要事件 $$b$$ 仍处于可用的历史版本窗口内，Watch 就保证一定能收到事件 $$b$$。
+> - **Atomic（原子性）**：Watch 返回的每一个事件列表都包含完整的 `revision`。同一个 `revision` 中针对多个 key 的更新不会拆分到多个事件列表中，客户端在同一批次里要么看到该 `revision` 对应的全部变更事件，要么一个也看不到。
+> - **Resumable（可恢复性）**：当 Watch 连接意外中断时，客户端可以从断连前最后一次收到的 Watch 事件对应的 `revision` 之后（即该 `revision` 的下一版本）重新建立新的 Watch 来恢复监听，前提是该 `revision` 仍然保留在服务端的历史版本窗口内。
+> - **Bookmarkable（可标记 / 进度通知保证）**：进度通知事件（Progress Notification）向客户端保证，截至该通知所携带的 `revision` 为止，所有相关的历史变更事件都已经投递完毕。即使监听的 key 近期没有发生修改，客户端也可以借助进度通知安全地推进本地记录的消费位点。
+{: .prompt-info }
+
+> **重要提醒：Watch 不保证线性一致性与使用边界**
+>
+> - **不保证线性一致性（Non-linearizable）**：Watch 采用异步流式推送机制，etcd 不为 Watch 操作保证线性一致性。客户端不能假定当前收到的 Watch 事件就代表集群此刻的最新状态，必须主动校验事件中的 `revision` 字段，才能与 `Get`、`Put`、`Txn` 等其他操作建立正确的先后顺序。
+> - **历史版本窗口约束（Compaction 边界）**：`Reliable` 和 `Resumable` 两项保证都以目标 `revision` 仍在历史版本窗口内为前提。如果客户端断连或消费滞后时间过长，导致目标 `revision` 已被服务端压缩，新建 Watch 会返回 `Compacted` 错误；此时客户端需要重新执行线性读获取最新快照，并从快照对应的 `revision` 之后重新开启 Watch。
+> - **嵌套事务的事件顺序未定义**：如果业务代码依赖单次事务中多个写操作在 Watch 中的事件产出顺序，应避免使用嵌套 TXN，因为包含嵌套 TXN 时，Watch 生成事件的顺序是没有约定的。
+{: .prompt-warning }
 
 解释：
 
@@ -4784,6 +4806,7 @@ Now it's time to dig into the full etcd API and other guides.
 * https://github.com/etcd-io/etcd
 * [The Raft Consensus Algorithm](https://raft.github.io/)
 * https://etcd.io/docs/v3.5/
+* [etcd API guarantees — Watch APIs (v3.5)](https://etcd.io/docs/v3.5/learning/api_guarantees/#watch-apis)
 * https://etcd.io/docs/v3.4/op-guide/performance/
 * [etcd versus other key-value stores](https://etcd.io/docs/v3.6/learning/why/)
 * [一篇文章带你搞懂 etcd 3.5 的核心特性](https://mp.weixin.qq.com/s/mhHPyCAmdbT5wXF0vBiGzQ)
