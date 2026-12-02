@@ -2,7 +2,7 @@
 layout: post
 title:  "ETCD in Action"
 date:   2023-09-09 09:00:00 +0800
-last_modified_at: 2026-12-02 15:58:29 +0800
+last_modified_at: 2026-12-02 16:25:16 +0800
 categories: ETCD
 tags:
   - ETCD
@@ -2608,6 +2608,9 @@ _, err := cli.Txn(ctx).
   Commit()
 ```
 
+> **延伸阅读**：etcd 还支持在 `Then` / `Else` 分支中再放入 `clientv3.OpTxn(...)` 形成**嵌套事务（Nested TXN）**，但嵌套事务会影响操作执行顺序与 Watch 事件顺序约定，详见下文 [什么是嵌套事务（Nested TXN）](#nested-txn)。
+{: .prompt-info }
+
 
 # Performance
 
@@ -4415,6 +4418,88 @@ Watches make guarantees about events:
 > - **历史版本窗口约束（Compaction 边界）**：`Reliable` 和 `Resumable` 两项保证都以目标 `revision` 仍在历史版本窗口内为前提。如果客户端断连或消费滞后时间过长，导致目标 `revision` 已被服务端压缩，新建 Watch 会返回 `Compacted` 错误；此时客户端需要重新执行线性读获取最新快照，并从快照对应的 `revision` 之后重新开启 Watch。
 > - **嵌套事务的事件顺序未定义**：如果业务代码依赖单次事务中多个写操作在 Watch 中的事件产出顺序，应避免使用嵌套 TXN，因为包含嵌套 TXN 时，Watch 生成事件的顺序是没有约定的。
 {: .prompt-warning }
+
+### 注意事项与补充说明：客户端按 `revision` 分组处理 `WatchResponse.Events`
+
+在实际服务（如配置中心、服务发现 / NameSvr 等）中，客户端监听一个 key 前缀或范围时，经常需要把**同一个 `revision`**（例如一次多 key 事务写入）产生的所有事件作为一组原子变更一起提交到本地缓存。此时客户端拿到一次 `WatchResponse` 的 `resp.Events` 切片后，**可以直接通过查看下一项来判断当前 `revision` 是否已经结束，不需要等待下一次网络消息，也不需要启动超时定时器来凑批**。
+
+这一实现依赖 [etcd v3.5 Watch APIs](https://etcd.io/docs/v3.5/learning/api_guarantees/#watch-apis) 中的两条接口保证：
+
+1. **第 4 条 `Atomic`（原子性）**：原文约定 *"Updates in the same revision over multiple keys will not be split over several lists of events."*。在同一个 Watch 范围内，属于同一 `revision` 的多个 key 变更会在同一份 `resp.Events` 列表中完整交付，不会被拆散到多次网络响应里。
+2. **第 1 条 `Ordered`（有序性）**：原文约定 *"events are ordered by revision."*。`resp.Events` 中的事件按 `revision` 递增排序，因此同一 `revision` 的事件在切片中必然连续出现（注意：同一份 `resp.Events` 可能依次包含多个连续的 `revision`）。
+
+基于这两条保证，客户端遍历 `resp.Events` 时，可以通过检查下一项（例如计算 `moreInRevision` 标记）直接判定当前 `revision` 分组是否结束：
+
+- **下一项的 `ModRevision` 与当前项相同**：说明当前 `revision` 在本份响应中还有后续事件，继续归入当前分组。
+- **下一项的 `ModRevision` 发生变化**：`Ordered` 保证后面不会再出现当前 `revision` 的事件，可以立即结束并提交当前分组。
+- **已经到达 `resp.Events` 末尾**：`Atomic` 保证当前 `revision` 的其余事件不会留到下一份 `WatchResponse` 中，同样可以立即结束并提交当前分组。
+
+```go
+for i, ev := range resp.Events {
+    rev := ev.Kv.ModRevision
+    moreInRevision := i+1 < len(resp.Events) && resp.Events[i+1].Kv.ModRevision == rev
+
+    // 先累积或处理当前事件 ev；当 moreInRevision 为 false 时，说明该 revision 在本 Watch 范围内的事件已全部收齐
+    if !moreInRevision {
+        // 立即提交当前 revision 分组，无需等待下一份 WatchResponse 或超时定时器
+    }
+}
+```
+
+**代码逐行说明**：
+
+1. `for i, ev := range resp.Events`：按顺序遍历服务端在本次 `WatchResponse` 中推送的全部事件。`i` 是当前事件在切片中的下标，`ev` 是当前事件对象。
+2. `rev := ev.Kv.ModRevision`：读取当前事件对应的集群修订版本号（`ModRevision`）。无论事件类型是 `PUT` 还是 `DELETE`，`ev.Kv.ModRevision` 都表示触发该变更的全局 `revision`。
+3. `moreInRevision := i+1 < len(resp.Events) && resp.Events[i+1].Kv.ModRevision == rev`：向前看下一项，判断当前 `revision` 在本份响应里是否还有未遍历的事件：
+   - 前半段 `i+1 < len(resp.Events)` 先做边界检查，避免遍历到最后一个元素时访问 `resp.Events[i+1]` 越界；到达切片末尾时，整个表达式直接短路返回 `false`。
+   - 后半段 `resp.Events[i+1].Kv.ModRevision == rev` 比较下一条事件与当前事件的 `ModRevision`：相等时返回 `true`（同一 `revision` 还有后续事件），不等时返回 `false`（下一条已进入新的 `revision`）。
+4. `if !moreInRevision`：循环体先处理或暂存当前事件 `ev`，再检查 `moreInRevision`。当 `moreInRevision` 为 `false` 时，说明 `ev` 是当前 `revision` 在本 Watch 范围内的最后一条事件，客户端可以立刻提交这一组变更（例如原子更新本地内存视图并记录已消费的 `rev`），不需要再等待下一份 `WatchResponse` 或超时定时器。
+
+**执行示例**：假设本次 `resp.Events` 依次包含 3 条事件：`keyA (ModRevision=10)`、`keyB (ModRevision=10)`、`keyC (ModRevision=11)`。
+
+- 处理第 1 条 `keyA`（`i = 0`，`rev = 10`）时，下一项 `keyB` 的 `ModRevision` 同样是 `10`，`moreInRevision` 为 `true`，客户端先暂存 `keyA`，不触发提交。
+- 处理第 2 条 `keyB`（`i = 1`，`rev = 10`）时，下一项 `keyC` 的 `ModRevision` 变为 `11`，`moreInRevision` 为 `false`，客户端将 `keyA` 与 `keyB` 作为 `rev = 10` 的完整分组立即提交。
+- 处理第 3 条 `keyC`（`i = 2`，`rev = 11`）时，`i + 1` 等于切片长度 `3`，已到达 `resp.Events` 末尾，`moreInRevision` 为 `false`，客户端将 `keyC` 作为 `rev = 11` 的完整分组立即提交。
+
+> **工程前提提醒**
+>
+> - **仅在同一个 Watcher 内生效**：上述 `Atomic + Ordered` 约束只针对**同一个 Watch（同一个 key / 前缀 / 范围 watcher）**成立。如果客户端（如 NameSvr）对不同前缀建立了多个独立的 watcher，同一次多 key 事务产生的事件跨 watcher 之间不会合并到同一个 `WatchResponse` 中，不能单靠其中一个 watcher 响应切片的末尾判断整个事务已收齐。
+> - **同 `revision` 内的事件顺序**：如果业务不仅按 `revision` 分组，还依赖同一 `revision` 内部多个 key 事件的先后顺序，需要确保写入端**不使用嵌套 TXN**——不含嵌套 TXN 时，生成事件的顺序与事务操作列表一致；包含嵌套 TXN 时，事件顺序未定义。
+{: .prompt-warning }
+
+### 什么是嵌套事务（Nested TXN） {#nested-txn}
+
+**判断一次提交是否为嵌套事务，核心标准是看这笔事务的 `Then` 或 `Else` 分支中，某个操作本身是否又是一个事务。** 在 etcd Go 客户端（`clientv3`）里，最典型的标志是把 `clientv3.OpTxn(...)` 放进了外层事务的操作列表。
+
+下面是一个**嵌套 TXN** 的 Go 示例：
+
+```go
+cli.Txn(ctx).
+    If(outerCmp).
+    Then(
+        clientv3.OpPut("a", "1"),
+        clientv3.OpTxn(
+            []clientv3.Cmp{innerCmp},
+            []clientv3.Op{clientv3.OpPut("b", "2")},
+            []clientv3.Op{clientv3.OpDelete("b")},
+        ),
+    ).
+    Commit()
+```
+
+这段代码只发起了一次 `Commit()` 请求。当外层条件 `outerCmp` 成立后，etcd 除了执行 `OpPut("a", "1")`，还要在**同一个事务请求内部**继续评估 `innerCmp`：条件成立时执行 `OpPut("b", "2")`，不成立时执行 `OpDelete("b")`。这种在单次事务分支中嵌入子事务的写法，就是嵌套事务。
+
+实际开发中有几种容易混淆的写法，可以按下面对照判断：
+
+| 写法 | 是否嵌套 | 说明 |
+|---|---|---|
+| `If(cmpA, cmpB).Then(OpPut(...), OpDelete(...)).Else(OpGet(...))` | 否 | 多个条件、多个操作都属于同一层，没有内层子事务。 |
+| Go 代码里先提交事务 A，再根据结果提交事务 B | 否 | 这是两次独立的 `Commit()` 请求，不是嵌套事务。 |
+| `Then(ops...)`（或 `Else(ops...)`），其中某个 `ops[i]` 是 `clientv3.OpTxn(...)` | **是** | 即使该子事务是在另一个函数里构造后再拼入切片的，也属于嵌套事务。 |
+| `Then(thenOps...)` 中并列包含 `OpGet`、按前缀删除 `OpDelete(prefix, clientv3.WithPrefix())` 与按 key 删除 `OpDelete(key)` | 否 | **一次前缀删除即使删掉多个实例，在操作列表里也只是一个 `OpDelete` 操作**，整笔事务仍是单层。 |
+
+> **与 API 顺序约定的关系**：对照 [etcd v3.5 API guarantees](https://etcd.io/docs/v3.5/learning/api_guarantees/)，不含嵌套 TXN 时，事务内各操作的执行顺序以及 Watch 生成事件的顺序都保证与操作列表一致；包含嵌套 TXN 时，服务端对这两者的顺序均不作规定。例如在服务发现或环境清理场景（如删除某个环境下的配置与实例）中，将读操作、按前缀删除和按 key 删除并列放进同一层 `Then(thenOps...)`，既能保证多 key 原子变更，又能避免嵌套 TXN 带来的事件顺序不确定性。
+{: .prompt-info }
 
 解释：
 
