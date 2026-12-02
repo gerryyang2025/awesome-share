@@ -9,7 +9,7 @@ tags:
   - C++ Performance
   - C/C++
 math: true
-published: false
+published: true
 ---
 
 * Do not remove this line (it will not be displayed)
