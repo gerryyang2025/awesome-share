@@ -2,7 +2,7 @@
 layout: post
 title: "Go map 删除之后，内存去了哪里？"
 date:   2026-12-03 15:27:00 +0800
-last_modified_at: 2026-12-03 16:03:49 +0800
+last_modified_at: 2026-12-03 16:22:25 +0800
 description: "通过两个可复现的 Go 实验，观察删除和重建对堆内存与遍历耗时的影响，并比较普通 map、加锁的 map 和 sync.Map 的适用场景。"
 categories: GoLang
 tags:
@@ -40,17 +40,20 @@ import (
 type index map[int]*[64]byte
 
 func sample(stage string, m index) {
+	// 三个阶段都在 GC 完成后采样，HeapAlloc 统计整个进程的 Go 堆。
 	runtime.GC()
 	var stats runtime.MemStats
 	runtime.ReadMemStats(&stats)
 	fmt.Printf("%-8s len=%7d  HeapAlloc=%.1f MiB\n",
 		stage, len(m), float64(stats.HeapAlloc)/(1<<20))
+	// 将 m 的存活期延长到采样结束，避免最后一次测量漏掉这张表。
 	runtime.KeepAlive(m)
 }
 
 func main() {
 	const peak, keep = 1_000_000, 10_000
 	m := make(index, peak)
+	// 每个键独占一个数组，删除该键就会移除对数组的最后一个引用。
 	for id := 0; id < peak; id++ {
 		m[id] = new([64]byte)
 	}
@@ -61,6 +64,7 @@ func main() {
 	}
 	sample("delete", m)
 
+	// 新表复用剩余数组的指针。替换 m 后，旧表的存储就可以被 GC 回收。
 	next := make(index, len(m))
 	for id, value := range m {
 		next[id] = value
@@ -134,6 +138,7 @@ import (
 func BenchmarkScan(b *testing.B) {
 	const peak, keep = 32_768, 32
 
+	// 先写入 peak 项再删除，让 sparse 保留峰值时分配的表空间。
 	sparse := make(map[int]int, peak)
 	for k := range peak {
 		sparse[k] = k
@@ -142,6 +147,7 @@ func BenchmarkScan(b *testing.B) {
 		delete(sparse, k)
 	}
 
+	// rebuilt 复制剩余项，small 直接写入相同的键值，作为始终只有 32 项的对照。
 	rebuilt := make(map[int]int, keep)
 	maps.Copy(rebuilt, sparse)
 	small := make(map[int]int, keep)
@@ -159,6 +165,7 @@ func BenchmarkScan(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			var sum int
+			// 每轮遍历整张表并求和。建表和删除都在计时区间之外。
 			for b.Loop() {
 				sum = 0
 				for _, v := range tc.m {
@@ -175,6 +182,7 @@ func BenchmarkScan(b *testing.B) {
 {: file="scan_test.go" }
 
 ```sh
+# 跳过普通测试，以 GOMAXPROCS=1 将每组遍历基准各运行 5 次。
 go test -run '^$' -bench '^BenchmarkScan$' -benchtime=300ms -count=5 -cpu=1 scan_test.go
 ```
 
@@ -220,10 +228,12 @@ func (c *patternCache) get(pattern string) (*regexp.Regexp, error) {
 	if re, ok := c.entries.Load(pattern); ok {
 		return re.(*regexp.Regexp), nil
 	}
+	// 多个 goroutine 同时未命中时，可能各自编译一次相同的表达式。
 	compiled, err := regexp.Compile(pattern)
 	if err != nil {
 		return nil, err
 	}
+	// 如果已有其他调用先存入结果，actual 指向先存入的对象。
 	actual, _ := c.entries.LoadOrStore(pattern, compiled)
 	return actual.(*regexp.Regexp), nil
 }
