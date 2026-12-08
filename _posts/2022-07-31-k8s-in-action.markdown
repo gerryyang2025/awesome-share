@@ -2,7 +2,7 @@
 layout: post
 title:  "Kubernetes in Action"
 date:   2022-07-31 16:30:00 +0800
-last_modified_at: 2026-11-20 11:00:34 +0800
+last_modified_at: 2026-12-08 13:07:06 +0800
 categories: 云原生
 tags:
   - Kubernetes
@@ -2091,6 +2091,213 @@ spec:
 * **liveness probe 更偏向“是否需要重启”**，不要把临时性依赖抖动直接当成 liveness 失败条件。
 * 启动慢的 Java、模型加载类、缓存预热类应用，优先考虑**加 startup probe**，避免还没起来就被 liveness 杀掉。
 
+## Pod 的终止流程（Pod Termination）
+
+英文原文：[Termination of Pods | Kubernetes](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)
+
+前面的探针机制解决了 Pod “怎么判断启动完成、能不能接流量、卡死后如何自愈”的问题。当业务发布滚动更新、节点缩容维护或人工删除 Pod 时，同样关键的是让运行中的进程**优雅退出（Graceful Termination）**，而不是直接被 `SIGKILL` 粗暴杀掉导致在途请求中断或数据未落盘。
+
+Kubernetes 设计 Pod 终止机制的核心目标有两个：一方面让用户或控制器发起删除后能够感知进程何时完成清理并退出；另一方面通过宽限期上限（`terminationGracePeriodSeconds`，默认 30 秒）保证删除操作最终一定能完成，不会因为单个卡死进程无限期挂住。
+
+在常规优雅终止过程中，`kubelet` 会通过容器运行时向 Pod 内每个容器的主进程（PID 1）发送停止信号（默认为 `SIGTERM`）并等待宽限期结束。容器运行时对这些停止请求是**异步处理**的，默认不保证不同容器的处理先后顺序。宽限期耗尽后，如果仍有进程未退出，容器运行时会向剩余进程发送 `SIGKILL` 强制结束，随后 API Server 删除该 Pod 对象。
+
+> 如果在等待容器进程退出的过程中，`kubelet` 或容器运行时的管理服务发生了重启，集群会**从头重试**整个终止流程，并重新给予一次完整的原始宽限期（full original grace period）。
+{: .prompt-info }
+
+### 停止信号（Stop Signals）与自定义信号
+
+容器停止时收到的信号并不总是固定的 `SIGTERM`，Kubernetes 按以下优先级决定实际发送的信号：
+
+1. **容器级自定义停止信号（`lifecycle.stopSignal`）**：优先级最高（需集群启用 `ContainerStopSignals` 特性门控）。
+2. **镜像内定义的 `STOPSIGNAL` 指令**：如果容器 spec 未指定 `stopSignal`，多数容器运行时会遵循容器镜像构建时写入的 `STOPSIGNAL`（例如 Nginx 镜像常使用 `SIGQUIT` 做优雅退出）。
+3. **容器运行时默认信号**：若镜像和容器 spec 均未指定，containerd 与 CRI-O 默认发送 `SIGTERM`。
+
+自 Kubernetes **v1.33** 起，官方引入了 `ContainerStopSignals` 特性门控（Alpha 阶段，默认关闭）。当集群相关组件启用该特性门控后，可以直接在 Pod 的容器 `lifecycle` 中覆盖停止信号。使用该字段时，Pod spec 中必须显式声明 `spec.os.name`；允许填写的信号列表取决于目标节点的操作系统，其中 Windows 节点仅支持 `SIGTERM` 和 `SIGKILL`。
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: custom-stop-signal-demo
+spec:
+  os:
+    name: linux
+  containers:
+    - name: my-container
+      image: container-image:latest
+      lifecycle:
+        stopSignal: SIGUSR1
+```
+
+### Pod 终止的完整流程
+
+把节点侧的进程关闭和控制面侧的流量摘除放在同一条时间线上看，才能真正理解线上发布为什么偶尔会出现瞬时 `502` 或连接重置。下图展示了执行删除 Pod 后，控制面、网络面与节点侧并行协作的完整时序：
+
+![Pod 优雅终止与流量摘除时序](/assets/images/202207/k8s-pod-termination-flow.png){: width="760" }
+*图：删除 Pod 时控制面标记状态、EndpointSlice 摘除新流量与 kubelet 执行本地优雅关闭的并发流程。*
+
+以 `kubectl delete pod <pod-name>`（默认 `terminationGracePeriodSeconds: 30`）为例，整个退出过程按四个阶段推进：
+
+1. **发起删除请求**：用户通过 `kubectl` 或控制器调用 API Server 删除指定 Pod，请求中携带默认或自定义的宽限期。
+2. **API Server 标记 Terminating**：API Server 在 Pod 对象上记录宽限期以及超过后视为“死亡”的截止时间。此时执行 `kubectl get pod` 或 `kubectl describe pod`，该 Pod 会显示为 `Terminating`。
+3. **两条链路并发执行**：节点侧的 `kubelet` 与控制面的端点控制器几乎同时收到状态变更并各自推进。
+   * **节点侧（`kubelet` 本地关闭）**：
+     1. **执行 `preStop` Hook**：如果容器配置了 `lifecycle.preStop` 且 Pod 的 `terminationGracePeriodSeconds` 不为 `0`，`kubelet` 会先在容器内执行 `preStop` Hook。
+     2. **发送停止信号**：`preStop` 执行完毕后（或容器未配置 `preStop` 时），`kubelet` 通知容器运行时向每个容器的 PID 1 发送 `SIGTERM`（或更高优先级的自定义停止信号）。
+   * **控制面与网络侧（流量摘除与副本接替）**：
+     * 控制面同步评估将该 Pod 从匹配 Service selector 的 **EndpointSlice** 中移出正常服务列表；ReplicaSet 等工作负载控制器也不再将该 Pod 计为有效在服副本，从而可以立即补建新副本。
+     * 正在终止的 Pod 对应的 endpoint **不会立刻从 EndpointSlice 中彻底删除**，而是通过 EndpointSlice API 暴露终止状态：其 `ready` 条件会被置为 `false`（以兼容 1.26 之前的行为，让负载均衡器不再向它分发常规新流量），而能否继续处理存量连接则由 **`serving`** 条件表达，便于实现连接排空（session draining）。
+4. **超时强杀与对象清理**：
+   1. 当宽限期到期时，如果 Pod 内仍有容器在运行，`kubelet` 会触发强制关闭，由容器运行时向所有剩余进程发送 `SIGKILL`，同时清理底层隐藏的 `pause` 容器（若当前运行时使用该机制）。
+   2. `kubelet` 根据各容器的最终退出状态，将 Pod 转换到终态 Phase（`Succeeded` 或 `Failed`）。
+   3. `kubelet` 向 API Server 发起宽限期为 `0` 的强制移除请求。
+   4. API Server 彻底删除该 Pod 的 API 对象，客户端此后不再能查询到该 Pod。
+
+> **`preStop` 的耗时计入总宽限期，而不是额外叠加。** 当 `terminationGracePeriodSeconds` 到期时，如果 `preStop` Hook 仍在运行，`kubelet` 只会向 API Server 申请一次性的 **2 秒**短暂延期，随后便进入后续信号与强杀流程。因此，若 `preStop` 需要超过 30 秒才能完成，必须同步调大 Pod 的 `terminationGracePeriodSeconds`。
+{: .prompt-warning }
+
+> **非 Sidecar 多容器默认无序停止。** 如果 Pod 中包含多个普通容器（未配置原生 Sidecar），这些容器会在不同时间、以**任意顺序**收到 `SIGTERM`。若业务对容器退出顺序有强依赖，应通过 `preStop` Hook 做同步协调，或直接改用下文介绍的原生 Sidecar 容器。
+{: .prompt-info }
+
+> **并发摘流与连接排空注意事项。** `kubelet` 发送停止信号与 `kube-proxy` / Ingress Controller 更新转发规则是异步并行的。如果应用进程在收到 `SIGTERM` 的瞬间立即关闭监听端口，上游负载均衡尚未摘除的在途请求就可能报错。实践中常在 `preStop` 中加入短暂等待（例如 `sleep 5` 到 `10` 秒），待新流量不再进入后再让应用处理完存量连接并优雅退出。关于端到端连接排空机制，可进一步参考官方教程 [Pods And Endpoints Termination Flow](https://kubernetes.io/docs/tutorials/services/pods-and-endpoint-termination-flow/)。
+{: .prompt-tip }
+
+### 强制删除 Pod（Forced Pod Termination）
+
+默认情况下，所有 Pod 删除请求都遵循 30 秒的优雅宽限期。使用 `kubectl delete` 时，可以通过 `--grace-period=<秒数>` 覆盖该值。如果将宽限期设为 `0`，则表示要求从 API Server 立即强制删除该 Pod；在 `kubectl` 命令行中，必须**同时**指定 `--grace-period=0` 和 `--force` 两个参数：
+
+```bash
+kubectl delete pod <pod-name> --grace-period=0 --force
+```
+
+当触发强制删除时，API Server 会立刻移除 Pod 对象，从而允许控制器立即创建一个同名的新 Pod；如果旧 Pod 仍在某台节点上运行，这次删除也会通知该节点的 `kubelet` 立即开始清理（节点侧在强杀前仍会保留一个极短的收尾缓冲）。
+
+> **强制删除存在进程残留与数据损坏风险。** 执行 `--grace-period=0 --force` 时，API Server **不会等待 `kubelet` 确认**节点上的容器是否已经真正停止，就会直接删除 API 对象。如果目标节点网络失联或 `kubelet` 异常，旧容器进程可能在节点上继续无限期运行。对于 **StatefulSet** 管理的 Pod，强制删除尤其危险（可能导致两个同名实例同时挂载并写入同一块存储），务必遵循官方流程 [Force Delete StatefulSet Pods](https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/) 确认节点与进程状态后再操作。
+{: .prompt-danger }
+
+### 含 Sidecar 容器时的终止顺序
+
+如果 Pod 中定义了原生 **Sidecar 容器**（即写在 `initContainers` 中、且将 `restartPolicy` 设为 `Always` 的容器），`kubelet` 会自动接管关闭顺序，不再把它们和主容器一起无序终止：
+
+1. Pod 进入终止阶段后，`kubelet` 会先向主容器执行 `preStop` 并发送 `SIGTERM`，此时 Sidecar 容器保持运行，继续为主容器收尾提供日志采集、网络代理或密钥同步等能力。
+2. `kubelet` 会一直延迟向 Sidecar 发送 `SIGTERM`，直到**最后一个主容器完全退出**。
+3. 所有主容器退出后，`kubelet` 按 Pod spec 中定义的**逆序（reverse order）**依次终止 Sidecar 容器，最后定义的 Sidecar 先停，最先定义的 Sidecar 最后停。
+
+![含 Sidecar 容器的 Pod 终止顺序](/assets/images/202207/k8s-pod-sidecar-termination.png){: width="760" }
+*图：主容器与原生 Sidecar 容器的逆序退出交接，以及宽限期耗尽后的超时强杀边界。*
+
+> **主容器过慢会挤压 Sidecar 的退出时间。** 整个 Pod 共用同一个 `terminationGracePeriodSeconds`。如果主容器退出很慢，或者 `preStop` 耗时超出宽限期，宽限期一旦耗尽，Pod 就会转入紧急强制终止：此时不再等待逆序交接，所有剩余容器（包括主容器与 Sidecar）会在极短缓冲后被同时强制终止。配置宽限期时，应为 `preStop` + 主容器排空 + Sidecar 逐个退出预留充足的总时长。
+{: .prompt-warning }
+
+> 如果早年为了控制普通多容器之间的退出顺序，而在容器里手写了基于共享文件或轮询端口的 `preStop` 同步脚本，迁移到原生 Sidecar 容器后可以移除这些自定义逻辑，直接交由 `kubelet` 自动管理启动与终止顺序。
+{: .prompt-tip }
+
+### Pod 垃圾回收（PodGC）
+
+容器运行失败并进入 `Failed` 终态后，对应的 Pod API 对象默认会保留在集群中，以便运维人员查看日志与退出原因，直到人工或上层控制器主动清理。
+
+为了防止大量已结束的 Pod 长期堆积导致控制面资源泄漏，控制面内置了 **Pod Garbage Collector（PodGC）** 控制器。当处于终态（`Succeeded` 或 `Failed`）的 Pod 总数超过 `kube-controller-manager` 参数 `terminated-pod-gc-threshold` 设定的阈值时，PodGC 会自动回收旧的终态 Pod。
+
+除此之外，PodGC 还会清理满足以下任意条件的异常 Pod：
+
+1. **孤儿 Pod（Orphan Pods）**：Pod 绑定的节点已经从集群中消失；PodGC 在清理这类 Pod 时，还会为其补充一条 Pod disruption condition 记录。
+2. **未调度但处于 Terminating 的 Pod**：尚未绑定到任何节点就被删除的 Pod。
+3. **停留在 `out-of-service` 非就绪节点上的 Terminating Pod**：Pod 处于终止状态，且所绑定的节点为非就绪状态并带有 `node.kubernetes.io/out-of-service` 污点。
+
+如果上述三类待清理的 Pod 尚未进入终态，PodGC 会在清理前将其 Phase 标记为 `Failed`。
+
+### Pod 被驱逐（Eviction）的处理流程：与正常删除释放资源是否一样？
+
+参考文档：
+
+* [API-initiated Eviction | Kubernetes](https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/)
+* [Node-pressure Eviction | Kubernetes](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/)
+
+排查线上问题时，经常会遇到一个疑问：**Pod 被驱逐时的处理链路，和正常 `kubectl delete` 释放资源的流程是否一样？**
+
+结论是：**并不完全一样，取决于触发的是哪一种驱逐。** Kubernetes 中的 Pod 驱逐分为两类核心机制——**API 发起的驱逐（API-initiated Eviction）**和**节点压力驱逐（Node-pressure Eviction）**。前者通过策略校验后直接复用正常删除的优雅终止与对象移除流程；后者则由节点上的 `kubelet` 本地直接触发，既不遵守 PDB，也不自动删除 API Server 中的 Pod 对象。
+
+![Pod 正常删除与两类驱逐的资源释放路径对比](/assets/images/202207/k8s-pod-eviction-vs-delete.png){: width="760" }
+*图：正常删除、API 发起的驱逐与节点压力驱逐在准入校验、容器停止方式及 API 对象保留上的路径差异。*
+
+#### 1. API 发起的驱逐（API-initiated Eviction）
+
+当你执行 `kubectl drain` 维护节点，或通过客户端向 API Server 的 `/pods/<name>/eviction` 子资源提交 `policy/v1` `Eviction` 对象时，触发的就是 API 发起的驱逐。它本质上是一次**受策略约束的 `DELETE` 请求**，处理步骤如下：
+
+1. **准入与 PDB 校验**：API Server 检查该 Pod 是否受 `PodDisruptionBudget` 约束，并返回三种结果之一：
+   * **`200 OK`**：允许驱逐，API Server 创建 `Eviction` 子资源并开始删除 Pod。
+   * **`429 Too Many Requests`**：当前违反 PDB 约束（或触发 API 限流），本次驱逐被拒绝，调用方可稍后重试。
+   * **`500 Internal Server Error`**：存在策略配置错误（例如多个 PDB 同时匹配到同一个 Pod），驱逐被拒绝。
+2. **复用标准优雅删除链路**：只要返回 `200 OK`，后续流程与正常 `kubectl delete` 完全一致——API Server 写入 `deletionTimestamp` 与宽限期，控制面同步更新 EndpointSlice 摘除新流量，`kubelet` 按 `terminationGracePeriodSeconds` 执行 `preStop`、发送 `SIGTERM`（超时则 `SIGKILL`），最后 `kubelet` 释放本地容器与卷资源并通知 API Server **彻底删除 Pod 对象**。
+
+> **API 发起的驱逐与正常删除最大的区别只在前置门禁。** `kubectl delete` 不会检查 `PodDisruptionBudget`，而 Eviction API 会尊重 PDB；一旦通过 PDB 校验，两者释放节点资源与删除 API 对象的链路完全相同。
+{: .prompt-info }
+
+#### 2. 节点压力驱逐（Node-pressure Eviction）
+
+当节点的内存、磁盘空间/inode（`nodefs`、`imagefs`、`containerfs`）或 PID 资源逼近耗尽时，节点上的 `kubelet` 会本地主动触发驱逐，以保住节点稳定性并防止整机失联。这条链路**绕过了 API Server 的删除入口**，流程与正常删除有明显区别：
+
+1. **周期监测与条件上报**：`kubelet` 按 `housekeeping-interval`（默认 `10s`）检查 `memory.available`、`nodefs.available`、`imagefs.available`、`pid.available` 等驱逐信号。一旦触达软阈值或硬阈值，`kubelet` 会上报 `MemoryPressure`、`DiskPressure` 或 `PIDPressure` 节点条件，控制面将其映射为节点污点以阻止新 Pod 继续调度进来。
+2. **先回收节点级资源**：在终止业务 Pod 之前，`kubelet` 先尝试释放节点自身可回收的磁盘空间，例如在 `DiskPressure` 下优先清理已退出的死亡容器/Pod 以及未使用的镜像。
+3. **按顺序挑选要驱逐的 Pod**：若节点级回收后资源仍低于阈值，`kubelet` 开始挑选业务 Pod：
+   * 优先驱逐**资源用量超过 request 的 `BestEffort` 和 `Burstable` Pod**（按 Priority 从低到高，再按超额程度排序）。
+   * 最后才考虑 `Guaranteed` Pod 以及用量未超 request 的 `Burstable` Pod（按 Priority 从低到高排序）。
+   * 面对 inode 或 PID 紧缺时，因为没有 request 概念，`kubelet` 直接按 Pod Priority 决定先后；面对磁盘压力时，则按 `nodefs` / `imagefs` / `containerfs` 实际占用量排序。
+4. **按硬阈值 / 软阈值停止容器**：
+   * **硬驱逐阈值（`evictionHard`）**：默认如 Linux 节点 `memory.available<100Mi`、`nodefs.available<10%`、`imagefs.available<15%` 等。触达硬阈值时，**宽限期为 `0s`**，`kubelet` 立即强行终止容器，不等待优雅退出。
+   * **软驱逐阈值（`evictionSoft` + `evictionSoftGracePeriod`）**：信号持续低于阈值并超过观察期后才触发。若管理员配置了 `evictionMaxPodGracePeriod`，`kubelet` 取 Pod 自身的 `terminationGracePeriodSeconds` 与 `evictionMaxPodGracePeriod` 两者的**较小值**作为优雅终止时长；如果未配置 `evictionMaxPodGracePeriod`，`kubelet` 同样会立即终止容器。
+5. **释放本地资源，但保留 `Evicted` API 对象**：容器进程停止后，该 Pod 在节点上占用的内存、临时存储等本地计算与存储资源会被立即回收，同时其状态从 EndpointSlice 就绪后端移除，上层控制器（如 Deployment、StatefulSet）会在其他健康节点补建新副本。但 **`kubelet` 不会请求 API Server 删除这个 Pod 对象**，而是将它的 Phase 标记为 `Failed`（`Reason: Evicted`）留在集群中。
+
+> **为什么节点压力驱逐后还能看到大量 `Evicted` Pod，它们还占资源吗？** 它们已经释放了节点上的 CPU、内存和容器运行资源，但 **Pod API 对象仍留在 etcd / API Server 中**，直到运维人员手动清理、上层控制器清理或终态 Pod 总数超过 `terminated-pod-gc-threshold` 被上文的 **PodGC** 回收。如果业务频繁被驱逐，长期不清理仍会给 API Server 和集群列表排查带来负担。
+{: .prompt-warning }
+
+> **注意区分节点压力驱逐与内核 OOMKilled。** 如果节点内存瞬间飙升，快到 `kubelet` 来不及触发压力驱逐，Linux 内核的 `oom_killer` 会按 `oom_score_adj` 直接杀掉容器进程（产生 `OOMKilled`）。与节点压力驱逐不同，被 OOM 杀掉的容器仍会按 Pod 的 `restartPolicy` 在原节点重启，而不会直接把整个 Pod 置为 `Evicted` 终态。
+{: .prompt-tip }
+
+#### 3. 正常删除与两类驱逐的核心差异对比
+
+| 对比维度 | 正常删除（`kubectl delete`） | API 发起的驱逐（`kubectl drain` / Eviction API） | 节点压力驱逐（`kubelet`） |
+| :--- | :--- | :--- | :--- |
+| **触发来源** | 用户或控制器直接发 `DELETE` | 用户 / 维护工具提交 `Eviction` 子资源 | 节点 `kubelet` 本地资源监测 |
+| **是否尊重 PDB** | 否 | **是**（不满足时返回 `429`） | **否** |
+| **优雅宽限期与 `preStop`** | 遵守 `terminationGracePeriodSeconds` | 遵守 `terminationGracePeriodSeconds` | 硬阈值固定 `0s` 强杀；软阈值取 Pod 宽限期与 `evictionMaxPodGracePeriod` 的较小值 |
+| **节点本地资源释放** | 释放（容器进程、临时存储等） | 释放（与正常删除一致） | 释放（优先抢救节点内存 / 磁盘 / PID） |
+| **API Server 中 Pod 对象** | **删除**（对象从集群消失） | **删除**（与正常删除一致） | **保留**（置为 `Phase=Failed`、`Reason=Evicted`，待人工或 PodGC 清理） |
+| **工作负载副本重建** | 控制器感知删除后补建 | 控制器感知删除后补建 | 控制器感知 Pod 进入 `Failed` 后在健康节点补建 |
+
+### 生产配置示例与实践要点
+
+下面给出一个结合了 `terminationGracePeriodSeconds`、`preStop` 摘流等待以及原生 Sidecar 的最小配置模板：
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: graceful-app-demo
+spec:
+  terminationGracePeriodSeconds: 60
+  initContainers:
+    - name: log-collector
+      image: fluent/fluent-bit:3.1
+      restartPolicy: Always        # 原生 Sidecar：等主容器全退后再关闭
+  containers:
+    - name: app
+      image: my-registry/web-server:1.0
+      ports:
+        - containerPort: 8080
+      lifecycle:
+        preStop:
+          exec:
+            command: ["/bin/sh", "-c", "sleep 10"]
+```
+
+生产落地时，建议重点检查以下四件事：
+
+* **确认 PID 1 能正确处理 `SIGTERM`**：使用 shell 形式启动命令（例如 `sh -c "java -jar app.jar"`）时，`sh` 可能不会把 `SIGTERM` 转发给子进程，导致容器白白等到宽限期耗尽才被 `SIGKILL`。应优先使用 JSON 数组形式（exec form）直接启动应用进程，或在启动脚本里用 `exec` 替换当前 shell 进程。
+* **按总耗时设定 `terminationGracePeriodSeconds`**：宽限期应覆盖 `preStop` 等待时间、业务排空存量请求的时间以及 Sidecar 逆序退出的时间之和，并保留一定余量。
+* **区分优雅摘流与强杀边界**：在线服务应同时配置 `readinessProbe`、`preStop` 等待以及应用侧的 `SIGTERM` 监听，避免滚动发布或缩容期间出现客户端连接重置。
+* **慎用 `--force --grace-period=0`**：把强制删除当作最后手段，尤其是有状态服务，务必先确认底层节点与存储挂载状态再决定是否清理。
+
 ## Job 与 CronJob
 
 英文原文：
@@ -3635,6 +3842,11 @@ kubectl delete -n default pod <your-pod-name>
 * https://kubernetes.io/docs/concepts/containers/images/
 * https://kubernetes.io/zh/docs/concepts/workloads/pods/downward-api/
 * https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/
+* https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/
+* https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/
+* https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/
+* https://kubernetes.io/docs/tutorials/services/pods-and-endpoint-termination-flow/
+* https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/
 * https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
 * https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
 * https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/
