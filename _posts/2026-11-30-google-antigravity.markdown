@@ -2,8 +2,8 @@
 layout: post
 title:  "Google Antigravity：把编程智能体放进指挥中心"
 date:   2026-11-30 19:22:19 +0800
-last_modified_at: 2026-12-01 12:41:10 +0800
-description: "介绍 Google Antigravity 的产品定位、四条使用入口、制品与权限、安装示例、开放地区与中国大陆资格、收费档位，以及和 Codex、Claude Code、Cursor 的差别。"
+last_modified_at: 2026-12-10 14:50:54 +0800
+description: "介绍 Google Antigravity 的产品定位、五条使用入口、制品与权限、安装示例、开放地区与中国大陆资格、收费档位，以及和 Codex、Claude Code、Cursor 的差别。"
 categories: AI
 tags:
   - Antigravity
@@ -19,7 +19,7 @@ tags:
 
 Google Antigravity 是 Google 的**智能体式开发平台**。人下达一个任务，智能体自己规划、改代码、跑命令，并用浏览器把结果看一遍。2025 年 11 月 18 日它和 Gemini 3 同一天公开预览。2026 年 5 月 19 日的 Google I/O 上，它扩成一套可以离开编辑器独立运行的产品：桌面指挥中心、终端、Python SDK，以及装进现有编辑器的扩展。最初那个编辑器继续单独发行，名字是 **Antigravity IDE**。
 
-它没有自己的订阅。个人用 Google 账号即可，免费档有按周刷新的配额；更高配额走 **Google AI Pro** 和 **Google AI Ultra**。组织走 **Gemini Enterprise** 或按量计费的 Google Cloud 项目。
+个人用 Google 账号登录就能用。免费档和 **Google AI Plus** 的 Antigravity 配额都按周刷新，默认模型是 Gemini 4 Hydrogen。每 5 小时刷新的更高配额，要订阅 **Google AI Pro** 或 **Google AI Ultra**。组织用 **Gemini Enterprise**，或按量计费的 Google Cloud 项目。
 
 # 它把开发从「帮你打字」抬到「派任务」
 
@@ -41,7 +41,7 @@ Google Antigravity 是 Google 的**智能体式开发平台**。人下达一个�
 | **桌面应用** Antigravity 2.0 | 并行看多个智能体、管项目、排定时任务 | macOS 13（Ventura）及以上，Windows 10 64 位或 Windows 11，Linux 需要 glibc ≥ 2.28、glibcxx ≥ 3.4.25；x64 与 ARM64。Googlebook 预装，更新走 Google Play |
 | **CLI**，命令是 `agy` | SSH、低占用、脚本和 CI 里的单次提示 | 与桌面应用同一套账号。macOS / Linux 默认装到 `~/.local/bin/agy` |
 | **Antigravity IDE** | 要补全、行内命令和侧栏智能体 | macOS 12（Monterey）及以上，Windows 10 64 位及以上，Linux 底线与上面相同 |
-| **编辑器扩展** | 人不想换编辑器 | VS Code 1.90+，JetBrains 2026.2.1+，Zed 0.140+，Xcode 27 beta 6+，Eclipse 2026-06+，Visual Studio 2026（17.8+），以及带自带智能体接口的 Android Studio |
+| **编辑器扩展** | 人不想换编辑器 | VS Code 1.90+，JetBrains 2026.2.1+，Zed 0.140+，Xcode 27 beta 6+，Eclipse 2026-06+，Visual Studio 2026（17.8+），以及带 Bring Your Own Agent（ACP）的 Android Studio |
 | **Python SDK** | 要在自己的服务里调用这套运行时 | Python 3.10+，包名 `google-antigravity` |
 
 两条桌面图标要分开认。黑底网格是 Antigravity IDE，白底是 2.0 指挥中心。Linux 如果用 `.tar.gz` 部署，启动器可能只放一个图标，同时带上代码工作区和后台智能体。
@@ -49,7 +49,7 @@ Google Antigravity 是 Google 的**智能体式开发平台**。人下达一个�
 ![黑底网格是 IDE，白底是 2.0 指挥中心](/assets/images/202611/antigravity-icons.png){: width="480" }
 *图：两个应用会同时出现在程序坞里。来源：[使用入门 Codelab](https://codelabs.developers.google.com/getting-started-google-antigravity?hl=zh-cn)。*
 
-企业登录只在桌面应用、CLI 和 IDE 扩展里可用。**独立的 Antigravity IDE 不能用企业账号登录。**
+企业登录在桌面应用、CLI，以及 VS Code、Visual Studio、JetBrains、Zed、Xcode、Eclipse 的扩展里可用。Android Studio 扩展里的企业登录仍是预览。**独立的 Antigravity IDE 不能用企业账号登录。**
 
 # 原理与核心概念
 
@@ -76,7 +76,7 @@ Google Antigravity 是 Google 的**智能体式开发平台**。人下达一个�
 人也可以一直自己做。IDE 和扩展里有 Tab 补全和行内命令，快捷键把当前行或选区送进提示。桌面应用则把「派出去」当成默认动作：左侧是会话和项目，中间是对话，模型在输入框里选。
 
 ![桌面应用的主页：会话、定时任务和项目在左侧](/assets/images/202611/antigravity-home.png){: width="760" }
-*图：主页把新会话、历史、定时任务和项目放在一起。输入框里的模型名是这条 Codelab 截图当时的选择器；Gemini 3.8 Flash 已列入 2026-11-30 的移除名单，当前能选哪些模型见下文。来源：[使用入门 Codelab](https://codelabs.developers.google.com/getting-started-google-antigravity?hl=zh-cn)。*
+*图：主页把新会话、历史、定时任务和项目放在一起。输入框里的模型名是这条 Codelab 截图当时的选择器。Gemini 3.8 Flash 现在只列在企业方案里，个人方案选不到。来源：[使用入门 Codelab](https://codelabs.developers.google.com/getting-started-google-antigravity?hl=zh-cn)。*
 
 常用斜杠命令：
 
@@ -128,20 +128,21 @@ Default 是默认。沙箱不可用时会退回 Request Review。Auto 在 macOS 
 
 命令行里如果出现命令替换、花括号展开、或者 `git -c` 这类能再起子命令的写法，前缀匹配会失效，必须整行和规则完全一致才放行。`git status && git log` 在允许了 `command(git)` 时可以过；`git log $(whoami)` 会重新问。
 
-## 模型跟着方案走，而且有一批在 2026-11-30 移除
+## 模型跟着方案走
 
-Antigravity 以 Gemini 为主，按方案再开放 Anthropic 的 Claude。模型页写明，下面这些在 **2026-11-30** 移除：Gemini 4 Argon、Gemini 3.8 Flash、GPT-OSS-120b、Claude Sonnet 4.6、Claude Opus 4.6。移除之后，各档还留这些：
+Antigravity 以 Gemini 为主，已付费方案再开放 Anthropic 的 Claude。早先的模型页曾把 Gemini 4 Argon、Gemini 3.8 Flash、GPT-OSS-120b、Claude Sonnet 4.6 和 Claude Opus 4.6 标成 2026-11-30 移除。现在的 [模型页](https://antigravity.google/docs/models/) 上，个人方案已经没有这几款；Argon 和 3.8 Flash 仍列在 Gemini Enterprise 里。各档现在是：
 
 | 模型 | 免费与 Google AI Plus | 已付费 Google AI Pro | Google AI Ultra | Gemini Enterprise |
 | --- | --- | --- | --- | --- |
 | Gemini 4 Hydrogen | 有，且是默认 | 有 | 有 | 有 |
-| Gemini 4 Neon | 无 | 有 | 有 | 有 |
-| Gemini 4 Carbon | 无 | 有 | 有 | 有 |
-| Orchestrator | 无 | 有，可选规划模型和执行模型 | 有，可选 | 有，但固定为 Carbon 规划、Hydrogen 执行 |
-| Claude Sonnet 5.5 / Opus 5.5（thinking） | 无 | 有，试用除外 | 有 | 有，管理员在 Cloud Console 里打开后按 token 计费 |
+| Gemini 4 Neon | 无 | 有。高端设备附带的试用也有 | 有 | 有 |
+| Gemini 4 Carbon | 无 | 有。高端设备附带的试用也有 | 有 | 有 |
+| Orchestrator | 无 | 有，可选规划模型和执行模型。高端设备附带的试用也有 | 有，可选 | 有，但固定为 Carbon 规划、Hydrogen 执行 |
+| Claude Sonnet 5.5 / Opus 5.5（thinking） | 无 | 有，普通试用除外 | 有 | 有，管理员在 Cloud Console 里打开后按 token 计费 |
+| Gemini 4 Argon、Gemini 3.8 Flash | 无 | 无 | 无 | 有 |
 | Gemini 3.7 Flash、3.6 Flash、3.1 Pro | 无 | 无 | 无 | 有 |
 
-试用中的 Google AI Pro 配额更低，模型更窄。价格页写明试用期间给的是 Claude 4.6，已付费才换成 Claude 5.5。4.6 在 2026-11-30 移除之后，试用账号以模型页当时的列表为准。想立刻拿到已付费的配额和模型，需要取消试用并切换到付费方案，或者直接升到 Ultra。
+普通 Google AI Pro 试用的配额低于已付费 Pro，默认模型是 Gemini 4 Hydrogen。买高端设备时附带的 AI Pro 试用，按已付费 Pro 的模型和每 5 小时配额算。Claude 5.5 只给不在试用中的已付费 Pro，以及 Ultra。想立刻拿到已付费 Pro 的配额和模型，需要取消试用并换成付费方案，或者直接升到 Ultra。
 
 所有个人方案都包含**不限次数的 Tab 补全**。补全不占上面这张表里的智能体配额。
 
@@ -173,7 +174,7 @@ MCP 用来接外部系统。设置里可以一键安装打包好的 Google Cloud
 ## 安装并登录桌面应用
 
 1. 打开 [下载页](https://antigravity.google/download)，按系统拿安装包。macOS 打开 `Antigravity.dmg`，拖进应用程序；升级时选替换，不要留两份。Windows 运行 `.exe`。Linux 解压后执行 `./Antigravity`。
-2. 登录时二选一。**Continue with Google** 用个人账号，免费档或已购的 Pro / Ultra 配额会套上来。**Use business account** 用 Gemini Enterprise 许可证，或用自己的 Google Cloud 项目按量付费。
+2. 登录时二选一。**Continue with Google** 用个人账号，免费档、Plus、Pro 或 Ultra 会按该档套上配额。**Use business account** 用 Gemini Enterprise 许可证，或用自己的 Google Cloud 项目按量付费。
 3. 接受条款，并看一眼数据选项。个人账号还要选工作类型。软件工程布局会给出从其他智能体工具导入配置的选项。
 
 ![个人账号和企业账号在登录页分开](/assets/images/202611/antigravity-signin.png){: width="420" }
@@ -363,7 +364,7 @@ Gemini 网页版的国家名单是另一份。[Gemini 帮助中心](https://supp
 
 # 收费
 
-Antigravity 不单独卖订阅。个人配额挂在 Google AI 方案上，组织配额挂在 Gemini Enterprise 或 Cloud 按量上。具体能跑多少次提示，官方不公布固定条数：配额按智能体实际做的工作计算，简单任务更省，复杂任务更贵。容量和防滥用策略也会改这些数字。
+个人配额跟 Google AI 订阅走。免费档和 **Google AI Plus** 按周刷新。每 5 小时刷新的更高配额是 **Google AI Pro** 和 **Google AI Ultra**。组织配额走 Gemini Enterprise，或 Cloud 按量。具体能跑多少次提示，官方不公布固定条数：配额按智能体实际做的工作计算，简单任务更省，复杂任务更贵。容量和防滥用策略也会改这些数字。
 
 ## 哪些地区买不了 Google One AI 方案
 
@@ -408,11 +409,13 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 - **Never**：用完就等配额刷新，不自动扣点数。
 - **Always**：用完自动扣点数，配额刷新后回到基准配额。
 
-点数按 Gemini Enterprise 的消费价格，结合模型和这次请求的复杂度扣减。免费档没有这条超额通道，也**不能自带 API 密钥或自带端点**来加配额。文档写明目前不支持 BYOK，也不支持用单独合同做组织档；组织要用，就走上面的 Enterprise 或按量。
+点数按 Gemini Enterprise 的消费价格，结合模型和这次请求的复杂度扣减。免费档和 Plus 没有这条超额通道。
+
+个人 Google 账号可以改用自己的 **Gemini API 密钥**，这和「在方案配额上再加一层」不是一回事。桌面应用从 `v2.38.0` 起，在设置里的模型、API 密钥中填入 Google AI Studio 的密钥，重启后，本地对话和提交说明按 Gemini Developer API 的价格计到这把密钥上，不再扣 Antigravity 方案配额。CLI 则设置 `modelProvider` 为 `gemini`，并提供 `GEMINI_API_KEY`。密钥用尽或失效时，不会自动退回方案配额。云端对话、语音和其他功能仍走方案配额。本地对话在密钥生效期间只能用 Gemini，Claude 这类第三方模型要删掉密钥并重启才回到方案。Workspace、Gemini Enterprise、按量付费和组织托管账号不能这样用。桌面应用不能自填兼容端点，CLI 可以。组织要更高配额，仍走上面的 Enterprise 或按量，不能靠一份单独合同另开一档。
 
 ## 买了之后，每项福利能用到哪
 
-付款成功后，Google One 会先弹出一张「新会员已生效」的清单，告诉你这次打开了什么。下面这张是 Plus 这一档：Gemini 的用量是该方案的两倍，模型仍是 Hydrogen；另外有 Flow、搜索里的 Nano Banana、Gmail 里的 Gemini，以及 Flow Music。清单上没有 Antigravity。这和前面的表一致：Plus 加的是 Gemini 用量，不加 Antigravity 每 5 小时刷新的那一档。
+付款成功后，Google One 会先弹出一张「新会员已生效」的清单，告诉你这次打开了什么。下面这张是 Plus 这一档：Gemini 的用量是该方案的两倍，模型仍是 Hydrogen；另外有 Flow、搜索里的 Nano Banana、Gmail 里的 Gemini，以及 Flow Music。清单上没有单独写出 Antigravity。Plus 的 Antigravity 配额仍按周刷新，不加每 5 小时的那一档。
 
 ![新会员生效后列出这次打开的功能](/assets/images/202611/google-one-welcome.png){: width="480" }
 *图：Plus 生效后的清单。上面是 Gemini、Flow、搜索、Gmail 和 Flow Music。*
@@ -421,7 +424,7 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 
 - 有的福利不能分给家庭成员。
 - 有的功能要等一段时间，才会对所有人开放。
-- 试用期间，付费里的功能可能被限制，或者直接没有。帮助页点了名：**试用会员用不了 Antigravity、Colab、YouTube Premium 和 YouTube Premium Lite。**
+- 试用期间，付费里的功能可能被限制，或者直接没有。帮助页点了名：试用会员用不了 Antigravity、Colab、YouTube Premium 和 YouTube Premium Lite。Antigravity 自己的 Plans 页把 Google AI Pro 试用算进可用范围，只是配额和模型更窄，见下面。
 - 每个方案都会多给存储，云端硬盘、Gmail 和相册一起用。
 
 ### Antigravity
@@ -431,13 +434,15 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 - 要满 **18 岁**。
 - 提示词和指令**支持英语**。代码可以用别的语言。2026 年 10 月的中文 Codelab 里用中文聊过，你的账号能不能用中文，打开客户端试一句就知道。
 - 它是 **Windows、macOS、Linux 上的桌面应用**。安装文档里还有命令行、编辑器插件和 Googlebook。
-- **Google One 试用会员不能用。** 会员页上就算写着 Pro，只要还在试用，就没有 Antigravity。
-- **Gemini 4 Argon**，以及 Vertex AI Model Garden 里的第三方模型，只给 **Google AI Ultra** 和 **已经付费的 Google AI Pro**。
+- 中文帮助写：Google One 试用会员不能用。
+- 中文帮助还写：Gemini 4 Argon，以及 Vertex AI Model Garden 里的第三方模型，只给 Google AI Ultra 和已经付费的 Google AI Pro。
 - 当时有没有空余算力，不保证。每 5 小时的额度和每周上限都会变。
 
-同一条的英文帮助写得更宽：Carbon、Neon、Argon 三款、远程智能体，以及 Model Garden 里的第三方模型，除了 Ultra 和已付费的 Pro，还多了一种人，就是买高端设备时附带的 AI Pro 试用。中文页没有写 Carbon、Neon 和这种设备试用。你账号里实际能选哪些，看模型选择器。模型页写 Argon 在 2026-11-30 下线，帮助页还把它列在付费才能用的模型里。下线之后看模型页。
+同一条的英文帮助写得更宽：Carbon、Neon、Argon、远程智能体，以及 Model Garden 里的第三方模型，除了 Ultra 和已付费的 Pro，还包括买高端设备时附带的 AI Pro 试用。中文页没有写 Carbon、Neon 和这种设备试用。
 
-学生如果符合条件，可以免费用一年 Google AI Plus。会员页写，一年结束后如果升级，可以带上 YouTube Premium 和 Google AI Pro。美国的学生说明里，Pro 试用结束后按每月 US$19.99 续费。这一年如果在账号里显示成试用，Antigravity 不包含在内。
+帮助页和产品页现在对不上的地方，以 [Plans](https://antigravity.google/docs/plans/) 和 [Models](https://antigravity.google/docs/models/) 为准。普通 Google AI Pro 试用可以用，配额更低，默认是 Hydrogen。高端设备附带的试用按已付费 Pro 算。Argon 和 Gemini 3.8 Flash 在模型页上只列给 Gemini Enterprise，个人的 Pro 和 Ultra 选不到。登录之后看配额页和模型选择器。
+
+学生如果符合条件，可以免费用一年 Google AI Plus。会员页写，一年结束后如果升级，可以带上 YouTube Premium 和 Google AI Pro。美国的学生说明里，Pro 试用结束后按每月 US$19.99 续费。这一年如果是 Plus，Antigravity 跟 Plus 一样按周刷新。如果账号里显示的是 Google AI Pro 试用，按上面的试用配额算，不按已付费 Pro 算。
 
 ### 同一份会员里的其他功能
 
@@ -466,7 +471,7 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 | Google TV 创作中心 | 满 18 岁，美国 | 装在支持 Gemini 的 TCL Google TV 上 |
 | 搜索里的「AI 查价」 | 美国，英语，已登录 | 网页、Android、iOS。搜索记录要好用，得打开网络与应用活动 |
 | 商店抵用金 | 澳大利亚、加拿大、德国、英国、美国 | 只给方案管理员，试用没有。用来买符合条件的硬件和配件，有上限 |
-| YouTube Premium | 满 13 岁，或当地规定的年龄 | Ultra 送个人方案。Plus 的 2 TB 档，以及 Pro 的 5 TB 或 10 TB 档，可以打折加购 |
+| YouTube Premium | 满 13 岁，或当地规定的年龄 | Ultra 送个人方案。帮助页写 Plus 的 2 TB 档，以及 Pro 的 5 TB 或 10 TB 档，可以打折加购。上面的月付截图里 Plus 是 400 GB、Pro 是 5 TB，存储以账号打开的会员页为准 |
 | YouTube Premium Lite | 满 13 岁，或当地规定的年龄 | 一部分已付费的 Pro 自动带上，不用再激活。试用转成付费之前没有。只给管理员，不能分给家里人，别人也不会因此少看广告 |
 | Workspace 高级功能 | 多个国家，名单另计 | Meet 的增强功能要求设备达标。Vids 有些功能德国没有 |
 
@@ -484,8 +489,8 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 | 怎样验收 | 实施方案、走查、截图、浏览器录屏 | 差异、本地和云端任务的结果 | 终端里的差异和测试 | 编辑器里的差异 |
 | 浏览器 | 一等的浏览器子智能体 | 产品能力随 Codex 应用更新 | 编程主路径在终端；Claude 网页方案另有 Chrome 集成 | 以代码上下文为主 |
 | 模型 | Gemini 4，按方案加 Claude 5.5 | OpenAI 自己的模型，价格页按模型给出每 5 小时的消息区间 | Claude 家族，和聊天共一份额度 | 编辑器侧可选多家模型，跟 Cursor 自己的方案走 |
-| 个人怎么买 | 无单独订阅。免费按周；Plus 月付 US$4.99，不加 5 小时配额；Pro US$19.99；Ultra 起价 US$99.99，另有 US$199.99 的 20 倍档。31 个地区买不了这些方案 | 含在 ChatGPT 里。Plus 每月 $20，覆盖每周几次专注会话；Pro 从每月 $100 起，拉高单日强度 | 付费方案都含 Claude Code。Pro 月付 $20（年付折合 $17），Max $100 为 Pro 的 5 倍，Ultra $200 为每周 10 倍且已验证账号取消 5 小时上限 | 单独订阅，见 [Cursor in Action]({% post_url 2025-03-11-cursor-in-action %}) |
-| 额度用完 | Pro / Ultra 可开 AI 点数；不能 BYOK | 可买额度，或改用 API 密钥按 API 价格 | 可改用 Console 的按量额度 | 按 Cursor 方案 |
+| 个人怎么买 | 订阅 Google AI 方案。免费按周；Plus 月付 US$4.99，不加 5 小时配额；Pro US$19.99；Ultra 起价 US$99.99，另有 US$199.99 的 20 倍档。31 个地区买不了这些方案 | 含在 ChatGPT 里。Plus 每月 $20，覆盖每周几次专注会话；Pro 从每月 $100 起，拉高单日强度 | 付费方案都含 Claude Code。Pro 月付 $20（年付折合 $17），Max $100 为 Pro 的 5 倍，Ultra $200 为每周 10 倍且已验证账号取消 5 小时上限 | 单独订阅，见 [Cursor in Action]({% post_url 2025-03-11-cursor-in-action %}) |
+| 额度用完 | Pro / Ultra 可开 AI 点数。个人账号的本地对话可改用自己的 Gemini API 密钥；云端对话和组织账号不行 | 可买额度，或改用 API 密钥按 API 价格 | 可改用 Console 的按量额度 | 按 Cursor 方案 |
 | 企业 | Gemini Enterprise，或 Cloud 按量。独立 IDE 除外 | ChatGPT Business / Enterprise | Claude Team / Enterprise | Cursor 的团队方案 |
 
 选型可以按每天的主动作来：
@@ -516,7 +521,7 @@ Pro 和 Ultra 的基准配额用完之后，可以用买来的 **AI 点数** 继
 
 **提示注入在最严模式下也曾穿过。** 上线后不久，研究人员报告恶意仓库可以留下后门，也报告了间接提示注入可以带走数据或执行命令。2025 年 12 月 8 日 Google 增加了需要人工复核的安全模式，2026 年 2 月改名为严格模式，并在 macOS 和 Linux 上给终端命令加了沙箱。2026 年 4 月，Pillar Security 披露文件搜索工具里的一处提示注入，在当时最严的模式下仍能执行任意代码；他们 1 月报告，Google 于 2 月 28 日修复并支付了奖金。沙箱和严格模式挡住了一部分路径。Pillar 的案例说明，当时的最严模式仍有洞，这个洞在 2026 年 2 月 28 日补上。打开不信任的仓库时用 Request Review，并看清它要执行的命令。仓库里的文本仍然可以影响智能体。
 
-**模型名单以 2026-11-30 为界。** 这一天移除 Argon、3.8 Flash、GPT-OSS-120b 和两款 Claude 4.6。截图、旧教程和价格页脚注里如果还出现这些名字，按模型页的「移除」处理。Orchestrator 在企业里不能自选规划模型和执行模型，只有 Pro 和 Ultra 可以选。
+**模型以现在的模型页为准。** 个人方案里已经没有 Argon、3.8 Flash、GPT-OSS-120b 和两款 Claude 4.6。Argon 和 3.8 Flash 仍在 Gemini Enterprise 里。截图和旧教程里如果还把这两款写成个人方案的可选项，按模型页处理。Orchestrator 在企业里不能自选规划模型和执行模型，只有 Pro 和 Ultra 可以选。
 
 **账号和网络要同时落在支持地区。** 中国大陆、香港、澳门不在产品名单里。改 IP 不改账号关联地区。改区表单只处理「页面上的国家和实际居住地不一致」，审核可以拒绝。土耳其等 31 个地区可以登录免费档，但买不了 Google One 的 AI 方案，配额不会因此变成 Pro。详见上面的地区一节、收费一节，以及 [知乎上的社区说明](https://zhuanlan.zhihu.com/p/1989455405814936809)。
 
