@@ -2,7 +2,7 @@
 layout: post
 title: "Protocol Buffers 性能优化实战"
 date:   2026-12-14 16:47:47 +0800
-last_modified_at: 2026-12-14 17:34:39 +0800
+last_modified_at: 2026-12-17 17:17:28 +0800
 description: "系统梳理 Protocol Buffers 的全链路性能优化实践，深入剖析 C++ 底层高速序列化接口 SerializeWithCachedSizesToArray 的源码机制与安全封装，并全面拆解 Go 生态 planetscale/vtprotobuf 提供的无反射代码生成、零拷贝解码与内存池复用方案。"
 categories: Protocol Buffers
 tags:
@@ -251,7 +251,127 @@ bool EncodeFrame(uint16_t cmd_id,
 ```
 {: file="frame_encoder.cc" }
 
-如果你的底层网络缓冲区不是一整块连续内存，而是由多块固定大小的内存切片（如 `iovec` 或环形链表块）组成，可以对应使用 `SerializeWithCachedSizes(io::CodedOutputStream* output)` 配合自定义 `io::ZeroCopyOutputStream`，同样能复用 `ByteSizeLong()` 填充好的缓存大小并避免拼装大块连续内存。
+#### 示例四：非连续分块缓冲（`iovec` / 块链表）零拷贝写入
+
+如果底层的网络发送缓冲区不是一整块连续内存，而是由多块固定大小的内存切片（如 4 KiB 内存块池、环形链表块或准备交给 `writev` 的 `iovec` 数组）组成，就不适合先拼出一个大 `std::vector<uint8_t>` 再拆分。此时可以实现一个自定义的 `google::protobuf::io::ZeroCopyOutputStream`，将其交给 `io::CodedOutputStream` 包装，再调用 `SerializeWithCachedSizes(&coded_out)`：它同样直接复用 `ByteSizeLong()` 填充好的 `_cached_size_`，并且会在写满一块内存后自动调用 `Next()` 切换到下一块，写完后通过 `BackUp()` 归还末尾未使用的空间。
+
+```cpp
+#include <arpa/inet.h>
+#include <sys/uio.h>
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <limits>
+#include <vector>
+#include <google/protobuf/io/coded_stream.h>
+#include <google/protobuf/io/zero_copy_stream.h>
+#include <google/protobuf/message_lite.h>
+
+// 模拟网络库的分块发送缓冲（固定 4 KiB 内存块，底层可对接内存池或环形块链表）
+struct ChunkBufferChain {
+  static constexpr size_t kChunkSize = 4096;
+  struct Chunk {
+    std::array<uint8_t, kChunkSize> buf;
+    size_t used = 0;
+  };
+
+  // 使用 std::deque 保证新增块时已有块的内存地址不发生搬迁
+  std::deque<Chunk> chunks;
+
+  // 导出为 POSIX iovec 数组，可直接配合 writev() 一次系统调用发出
+  std::vector<iovec> ToIovecs() const {
+    std::vector<iovec> iovs;
+    iovs.reserve(chunks.size());
+    for (const auto& chunk : chunks) {
+      if (chunk.used > 0) {
+        iovs.push_back(iovec{const_cast<uint8_t*>(chunk.buf.data()), chunk.used});
+      }
+    }
+    return iovs;
+  }
+};
+
+// 将分块缓冲适配为 Protobuf ZeroCopyOutputStream
+class ChunkedZeroCopyOutputStream final
+    : public google::protobuf::io::ZeroCopyOutputStream {
+ public:
+  explicit ChunkedZeroCopyOutputStream(ChunkBufferChain* chain)
+      : chain_(chain) {}
+
+  // 向 CodedOutputStream 提供下一段可写内存
+  bool Next(void** data, int* size) override {
+    if (chain_->chunks.empty() ||
+        chain_->chunks.back().used == ChunkBufferChain::kChunkSize) {
+      chain_->chunks.emplace_back(); // 生产环境可改为从固定块对象池借出
+    }
+    auto& chunk = chain_->chunks.back();
+    const size_t avail = ChunkBufferChain::kChunkSize - chunk.used;
+    *data = chunk.buf.data() + chunk.used;
+    *size = static_cast<int>(avail);
+    chunk.used = ChunkBufferChain::kChunkSize;
+    total_bytes_ += static_cast<int64_t>(avail);
+    return true;
+  }
+
+  // 归还最近一次 Next() 中末尾未写满的 count 字节
+  void BackUp(int count) override {
+    if (count <= 0 || chain_->chunks.empty()) {
+      return;
+    }
+    auto& chunk = chain_->chunks.back();
+    chunk.used -= static_cast<size_t>(count);
+    total_bytes_ -= count;
+  }
+
+  int64_t ByteCount() const override { return total_bytes_; }
+
+ private:
+  ChunkBufferChain* chain_;
+  int64_t total_bytes_ = 0;
+};
+
+// 将 6 字节协议头 + Protobuf 消息体直接写入非连续分块缓冲，零大块连续分配
+bool EncodeFrameChunked(uint16_t cmd_id,
+                        const google::protobuf::MessageLite& body,
+                        ChunkBufferChain& chain) {
+  // 1. 唯一一次递归遍历，计算消息长度并缓存所有子消息的 _cached_size_
+  const size_t body_size = body.ByteSizeLong();
+  if (body_size > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return false;
+  }
+
+  ChunkedZeroCopyOutputStream zero_copy_out(&chain);
+  google::protobuf::io::CodedOutputStream coded_out(&zero_copy_out);
+
+  // 2. 先写入 6 字节大端帧头（4 字节长度 + 2 字节命令字）
+  const uint32_t len_be = htonl(static_cast<uint32_t>(body_size));
+  const uint16_t cmd_be = htons(cmd_id);
+  coded_out.WriteRaw(&len_be, sizeof(len_be));
+  coded_out.WriteRaw(&cmd_be, sizeof(cmd_be));
+
+  // 3. 复用缓存大小直接跨块序列化，跳过二次 ByteSizeLong()
+  if (body_size > 0) {
+    body.SerializeWithCachedSizes(&coded_out);
+  }
+
+  // 4. 必须先 Trim() 触发 BackUp() 回收最后一块的尾部空闲字节，再检查错误与读取 chain
+  coded_out.Trim();
+  if (coded_out.HadError()) {
+    return false;
+  }
+
+  constexpr size_t kHeaderSize = sizeof(uint32_t) + sizeof(uint16_t);
+  return static_cast<size_t>(zero_copy_out.ByteCount()) ==
+         kHeaderSize + body_size;
+}
+```
+{: file="chunked_frame_encoder.cc" }
+
+实现自定义 `ZeroCopyOutputStream` 时需要把握三个关键细节：
+
+1. **在读取底层块或调用 `HadError()` 前必须先 `Trim()`**：`CodedOutputStream` 会在析构时才自动把最后一块未用完的尾部字节通过 `BackUp()` 退回底层流。如果在 `coded_out` 作用域结束前就要检查 `HadError()` 或读取 `chain.chunks` 构造 `iovec`，必须显式调用 `coded_out.Trim()`，否则最后一块的 `used` 仍会停留在整块 4096 字节。
+2. **保证已分配块的地址稳定**：示例中使用 `std::deque<Chunk>` 而非 `std::vector<Chunk>`，避免扩容时发生元素搬迁导致正在写入或已记录的块指针失效；在生产级网络库中，每个 `Chunk` 通常直接来自全局或线程本地的定长内存块池。
+3. **支持连续追加多帧**：上述 `Next()` 会先检查尾块是否还有剩余空间（`used < kChunkSize`），因此在同一个 `ChunkBufferChain` 上连续编码多条协议帧时，前一条帧通过 `BackUp()` 退回的剩余空间会立刻被下一条帧复用，不会产生块内碎片。
 
 ### 2.4 使用 `SerializeWithCachedSizesToArray` 的严格约束与风险
 
