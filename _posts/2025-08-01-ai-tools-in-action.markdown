@@ -2,6 +2,7 @@
 layout: post
 title:  "AI Tools in Action"
 date:   2025-08-01 12:30:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: ML
 tags:
   - AI Tools
@@ -86,7 +87,7 @@ ima.copilot (简称 ima) 是一款由腾讯混元大模型提供技术支持的�
 
 ![cursor0](/assets/images/202503/cursor0.png)
 
-详细介绍：[Cursor in Action](http://gerryyang.com/ml/2025/03/11/cursor-in-action.html)
+详细介绍：[Cursor in Action]({% post_url 2025-03-11-cursor-in-action %})
 
 
 
@@ -98,7 +99,7 @@ ima.copilot (简称 ima) 是一款由腾讯混元大模型提供技术支持的�
 
 ![cc_example](/assets/images/202601/cc_example.gif)
 
-详细介绍：[Claude Code in Action](http://gerryyang.com/ml/2025/08/06/claude-code-in-action.html)
+详细介绍：[Claude Code in Action]({% post_url 2025-08-06-claude-code-in-action %})
 
 
 

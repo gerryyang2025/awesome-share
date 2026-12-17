@@ -2,6 +2,7 @@
 layout: post
 title:  "CPP Best Practices"
 date:   2025-06-30 20:30:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: [C/C++]
 tags:
   - CPP Best Practices
@@ -29,7 +30,7 @@ libstdc++-8.3.1-5.el8.0.2.x86_64
 
 # Conventions
 
-* [CPP Style Guide](http://gerryyang.com/c/c++/2022/10/17/cpp-style-guide.html)
+* [CPP Style Guide]({% post_url 2022-10-17-cpp-conventions-in-action %})
   + [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html)
   + [LLVM Coding Standards](https://clang.llvm.org/extra/clang-tidy/checks/list.html)
   + [Abseil Fundamentals](https://abseil.io/docs/cpp/guides/base#abseil-fundamentals)
@@ -56,32 +57,32 @@ libstdc++-8.3.1-5.el8.0.2.x86_64
 * [C++17 - The Complete Guide](https://www.cppstd17.com/) (Nicolai M. Josuttis) [C++17] - Giving guidance on how to use Language and Library Features of C++17.
 * [Modern C++ Tutorial: C++ 11/14/17/20 On the Fly](https://changkun.de/modern-cpp/) (Changkun Ou) - The book claims to be "On the Fly". Its intent is to provide a comprehensive introduction to the relevant features regarding modern C++ (before 2020s).
 
-* [Modern CPP in Action](http://gerryyang.com/c/c++/2023/10/07/modern-cpp-in-action.html)
+* [Modern CPP in Action]({% post_url 2023-10-07-modern-cpp-in-action %})
 
 
 
 # Format
 
 * Never manually format code, use [clang-format](https://clang.llvm.org/docs/ClangFormat.html) to format your code.
-* [CPP ClangFormat in Action](http://gerryyang.com/c/c++/2022/04/13/cpp-clangformat-in-action.html)
+* [CPP ClangFormat in Action]({% post_url 2022-04-13-cpp-clangformat-in-action %})
 
 
 # Compiler
 
 * 编译器对 C++ 标准的支持情况：https://en.cppreference.com/w/cpp/compiler_support
   + [C++ Standards Support in GCC](https://gcc.gnu.org/projects/cxx-status.html)
-* [GCC in Action](http://gerryyang.com/gcc/clang/2021/06/04/gcc-in-action.html)
-* [Clang in Action](http://gerryyang.com/gcc/clang/2022/09/08/clang-in-action.html)
+* [GCC in Action]({% post_url 2021-06-04-gcc-in-action %})
+* [Clang in Action]({% post_url 2022-09-08-clang-in-action %})
 
 
 
 # Build
 
 * Build your code using [CMake](https://cmake.org/).
-* [CMake in Action](http://gerryyang.com/gcc/clang/2020/12/13/cmake-in-action.html)
-* [Modern CMake in Action](http://gerryyang.com/gcc/clang/2022/07/31/modern-cmake-in-action.html)
-* [Bazel in Action](http://gerryyang.com/gcc/clang/2022/08/07/bazel-in-action.html)
-* [Make in Action](http://gerryyang.com/gcc/clang/2025/06/02/make-in-action.html)
+* [CMake in Action]({% post_url 2020-12-13-cmake-in-action %})
+* [Modern CMake in Action]({% post_url 2022-08-14-modern-cmake-in-action %})
+* [Bazel in Action]({% post_url 2022-08-07-bazel-in-action %})
+* [Make in Action]({% post_url 2025-06-02-make-in-action %})
 * [Professional CMake](https://crascit.com/professional-cmake/) (Craig Scott) - A practical guide for using CMake to build your C++ projects.
 
 
@@ -104,7 +105,7 @@ libstdc++-8.3.1-5.el8.0.2.x86_64
 * Unit Testing Framework
   + Write unit tests using [Catch](https://github.com/catchorg/Catch2).
   + C++ 单元测试框架对比：https://en.wikipedia.org/wiki/List_of_unit_testing_frameworks#C++
-  + [CPP Unit Testing Framework](http://gerryyang.com/c/c++/2021/12/12/cpp-unit-testing-framework.html)
+  + [CPP Unit Testing Framework]({% post_url 2021-12-12-cpp-unit-testing-framework %})
 
 * Use a [fuzzer](https://en.wikipedia.org/wiki/Fuzzing) to test handling of untrusted input ([afl](http://lcamtuf.coredump.cx/afl/), [libFuzzer](https://llvm.org/docs/LibFuzzer.html), [honggfuzz](https://google.github.io/honggfuzz/)).
 
@@ -112,9 +113,9 @@ libstdc++-8.3.1-5.el8.0.2.x86_64
 # Check
 
 * Build and run your tests with [sanitizers](https://github.com/google/sanitizers) enabled.
-* [AddressSanitizer (ASan) - A Fast Memory Error Detector](http://gerryyang.com/linux%20performance/2021/10/15/address-sanitizer.html)
+* [AddressSanitizer (ASan) - A Fast Memory Error Detector]({% post_url 2021-10-15-address-sanitizer %})
 
-* [CPP Cpplint in Action](http://gerryyang.com/c/c++/2022/03/31/cpp-cpplint-in-action.html) Cpplint 是一个 Python 编写的基于 Google 代码规范的检测工具。它只是一个代码风格检测工具，其并不对代码逻辑、语法错误等进行检查。More: https://en.wikipedia.org/wiki/Cpplint
+* [CPP Cpplint in Action]({% post_url 2022-03-31-cpp-cpplint-in-action %}) Cpplint 是一个 Python 编写的基于 Google 代码规范的检测工具。它只是一个代码风格检测工具，其并不对代码逻辑、语法错误等进行检查。More: https://en.wikipedia.org/wiki/Cpplint
 
 * Use [static analysis](https://en.wikipedia.org/wiki/Static_program_analysis) ([clang-tidy](https://clang.llvm.org/extra/clang-tidy/), [cppcheck](http://cppcheck.sourceforge.net/), [coverity](https://scan.coverity.com/), [PVS-Studio](https://www.viva64.com/en/pvs-studio/)).
 
@@ -172,9 +173,9 @@ c++ test.cpp \../nvwa/nvwa/debug_new.cpp
 > Undefined by default. When defined, compiles user code using the [debug mode](https://gcc.gnu.org/onlinedocs/libstdc++/manual/debug_mode.html). When defined, **_GLIBCXX_ASSERTIONS** is defined automatically, so all the assertions enabled by that macro are also enabled in debug mode.
 
 
-* [Debugging Assembly Code with GDB](http://gerryyang.com/debuggers/2020/05/04/debugging-assembly-code-with-gdb.html)
-* [How debuggers work: Part 1 - Basics](http://gerryyang.com/debuggers/2024/07/06/how-debuggers-work-basics.html)
-* [Linux Core Dumps](http://gerryyang.com/debuggers/2024/12/03/linux-core-dumps.html)
+* [Debugging Assembly Code with GDB]({% post_url 2020-05-04-debugging-assembly-code-with-gdb %})
+* [How debuggers work: Part 1 - Basics]({% post_url 2024-07-06-how-debuggers-work-basics %})
+* [Linux Core Dumps]({% post_url 2024-12-03-linux-core-dumps %})
 
 
 
@@ -193,25 +194,25 @@ c++ test.cpp \../nvwa/nvwa/debug_new.cpp
 
 # Posts
 
-* [CPP in Action](http://gerryyang.com/c/c++/2019/05/06/cpp-in-action.html)
-* [CPP Effective](http://gerryyang.com/c/c++/2020/07/13/cpp-effective.html)
-* [CPP Optimzing](http://gerryyang.com/c/c++/2021/09/21/cpp-optimizing.html)
-* [CPP Template in Action](http://gerryyang.com/c/c++/2021/10/07/cpp-template-in-action.html)
-* [CPP Memory Order](http://gerryyang.com/c/c++/2022/03/14/cpp-memory-order.html)
-* [Bjarne Stroustrup's C++ Style and Technique FAQ (Reading)](http://gerryyang.com/c/c++/2022/03/04/bjarne-stroustrup-cpp-style-and-technique-faq.html)
-* [CPP Lab](http://gerryyang.com/c/c++/2021/05/11/cpp-lab.html)
-* [Inside the C++ Object Model (深度探索 C++对象模型)](http://gerryyang.com/c/c++/2024/05/13/inside-the-cpp-object-model.html)
-* [CPP Reflection in Action](http://gerryyang.com/c/c++/2025/05/22/cpp-reflection-in-action.html)
+* [CPP in Action]({% post_url 2019-05-06-cpp-in-action %})
+* [CPP Effective]({% post_url 2020-07-13-cpp-effective %})
+* [CPP Optimzing]({% post_url 2021-09-21-cpp-optimizing %})
+* [CPP Template in Action]({% post_url 2021-10-07-cpp-template-in-action %})
+* [CPP Memory Order]({% post_url 2022-03-14-cpp-memory-order %})
+* [Bjarne Stroustrup's C++ Style and Technique FAQ (Reading)]({% post_url 2022-03-04-bjarne-stroustrup-cpp-style-and-technique-faq %})
+* [CPP Lab]({% post_url 2021-05-11-cpp-lab %})
+* [Inside the C++ Object Model (深度探索 C++对象模型)]({% post_url 2024-05-13-inside-the-cpp-object-model %})
+* [CPP Reflection in Action]({% post_url 2025-05-22-cpp-reflection-in-action %})
 
 
 
 # Common Libraries
 
 * [abseil](https://github.com/abseil/abseil-cpp)
-  + [Abseil in Action](http://gerryyang.com/c/c++/2022/08/07/abseil-in-action.html)
+  + [Abseil in Action]({% post_url 2022-08-07-abseil-in-action %})
 
 * [gflags](https://github.com/gflags/example)
-  + [CPP gflags in Action](http://gerryyang.com/c/c++/2025/01/15/cpp-gflags-in-action.html)
+  + [CPP gflags in Action]({% post_url 2025-01-15-cpp-gflags-in-action %})
 
 * Lock-Free
   + [Awesome Lock-Free](https://github.com/rigtorp/awesome-lockfree)

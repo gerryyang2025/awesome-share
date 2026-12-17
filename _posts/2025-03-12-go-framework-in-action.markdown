@@ -2,6 +2,7 @@
 layout: post
 title:  "Go Framework in Action"
 date:   2025-03-12 20:00:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: GoLang
 tags:
   - Go Framework
@@ -740,7 +741,7 @@ func example() {
 ```
 
 
-## [Gin](github.com/gin-gonic/gin) (高性能 HTTP Web 框架)
+## [Gin](https://github.com/gin-gonic/gin) (高性能 HTTP Web 框架)
 
 Gin is a web framework written in Go. It features a martini-like API with performance that is up to 40 times faster thanks to [httprouter](https://github.com/julienschmidt/httprouter). If you need performance and good productivity, you will love Gin.
 
@@ -854,7 +855,7 @@ All 64-bit GOARCH values:
 
 > **Note**: "Out of the box" means the GOARCH is supported out of the box, i.e. the stocked `go` command can build the source code without the help of a C compiler, etc.
 
-> **Note**: The full list is based on https://github.com/golang/go/blob/master/src/go/build/syslist.go. The "out of the box" information is based on the result of [2-make1.sh](https://gist.github.com/asukakenji/f15ba7e588ac42795f421b48b8aede63#file-2-make1-sh) below. The "32-bit/64-bit" information is based on the result of [4-make2.sh]([#file-4-make2-sh](https://gist.github.com/asukakenji/f15ba7e588ac42795f421b48b8aede63#file-4-make2-sh)) below and https://golang.org/doc/install/source.
+> **Note**: The full list is based on https://github.com/golang/go/blob/master/src/go/build/syslist.go. The "out of the box" information is based on the result of [2-make1.sh](https://gist.github.com/asukakenji/f15ba7e588ac42795f421b48b8aede63#file-2-make1-sh) below. The "32-bit/64-bit" information is based on the result of [4-make2.sh](https://gist.github.com/asukakenji/f15ba7e588ac42795f421b48b8aede63#file-4-make2-sh) below and https://golang.org/doc/install/source.
 
 # 工具
 

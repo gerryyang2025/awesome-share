@@ -2,6 +2,7 @@
 layout: post
 title:  "CPP Lab"
 date:   2021-05-11 08:00:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: [C/C++]
 tags:
   - C/C++
@@ -5283,7 +5284,7 @@ int main()
 
 ## 禁止函数内敛
 
-更多参考：[GCC/Clang Compilation Optimize](http://gerryyang.com/gcc/clang/2021/02/13/gcc-clang-compilation-optimize.html)
+更多参考：[GCC/Clang Compilation Optimize]({% post_url 2020-12-23-gcc-clang-compilation-optimize %})
 
 ```cpp
 #include <iostream>

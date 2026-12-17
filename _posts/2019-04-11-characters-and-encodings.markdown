@@ -2,6 +2,7 @@
 layout: post
 title:  "Characters and Encodings"
 date:   2019-04-11 08:00:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: 基础理论
 tags:
   - Characters and Encodings
@@ -322,7 +323,7 @@ You should use Base64 whenever you intend to transmit binary data in a textual f
 
 [Percent-encoding]: https://en.wikipedia.org/wiki/Percent-encoding
 [URL Encode and Decode From Dan's Tools]: https://www.url-encode-decode.com/
-[RFC 3986]: (https://tools.ietf.org/html/rfc3986)
+[RFC 3986]: https://tools.ietf.org/html/rfc3986
 [ASCII]: https://en.wikipedia.org/wiki/ASCII
 [escape character]: https://en.wikipedia.org/wiki/Escape_character
 [delimiter]: https://en.wikipedia.org/wiki/Delimiter

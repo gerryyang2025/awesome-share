@@ -2,7 +2,7 @@
 layout: post
 title:  "CPP in Action"
 date:   2019-05-06 17:00:00 +0800
-last_modified_at: 2026-11-20 10:55:12 +0800
+last_modified_at: 2026-12-17 17:17:27 +0800
 categories: [C/C++]
 tags:
   - C/C++
@@ -5942,7 +5942,7 @@ c++ test.cpp \../nvwa/nvwa/debug_new.cpp
 
 编译器都有输出汇编代码的功能：在 MSVC 上可使用 `/Fa`，在 GCC 和 Clang 上可使用 `-S`。不过，要把源代码和汇编对应起来，就需要一定的功力了。在这点上，[godbolt.org](https://godbolt.org/)  可以提供很大的帮助。它配置了多个不同的编译器，可以过滤掉编译器产生的汇编中开发者一般不关心的部分，并能够使用颜色和提示来帮助你关联源代码和产生的汇编。使用这个网站，你不仅可以快速查看你的代码在不同编译器里的优化结果，还能快速分享结果。比如，下面这个链接，就可以展示之前的一个模板元编程代码的编译结果：[https://godbolt.org/z/zPNEJ4](https://godbolt.org/z/zPNEJ4)
 
-![compiler_explorer](/assets/images/201911/compiler_explorer.jpeg)
+![compiler_explorer](/assets/images/201911/compiler_explorer.jpg)
 
 当然，作为一个网站，godbolt.org 对代码的复杂度有一定的限制，也不能任意使用你在代码里用到的第三方库（不过，它已经装了不少主流的 C++ 库，如 Boost、Catch2、range-v3 和 cppcoro）。要解决这个问题，你可以在你自己的机器上本地安装它背后的引擎，[compiler-explorer](https://github.com/mattgodbolt/compiler-explorer) 。如果你的代码较复杂，或者有安全、隐私方面的顾虑的话，可以考虑这个方案。
 

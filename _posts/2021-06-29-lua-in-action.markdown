@@ -2,6 +2,7 @@
 layout: post
 title:  "Lua in Action"
 date:   2021-06-29 20:00:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: Lua
 tags:
   - Lua
@@ -33,7 +34,7 @@ tags:
 
 * Lua 语言的主要能力源于标准库。例如，标准库提供了模式匹配和其他字符串处理函数。
 * Lua 中连续的连字符 `--` 表示单行注释。`--[[ ]]` 表示多行注释。
-* 从 [Lua 官网](www.lua.org) 上下载解释器的源码，建议尝试从源码编译并安装。
+* 从 [Lua 官网](https://www.lua.org) 上下载解释器的源码，建议尝试从源码编译并安装。
 
 ```bash
 # 下载 lua-5.3.6.tar.gz

@@ -2,7 +2,7 @@
 layout: post
 title:  "Go in Action"
 date:   2019-04-14 10:00:00 +0800
-last_modified_at: 2026-11-17 12:15:21 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: [GoLang]
 tags:
   - GoLang
@@ -2551,7 +2551,7 @@ https://book.douban.com/subject/35902219/
 [Go在线交互式课程]: https://tour.golang.org
 [The Go Programming Language]: http://www.gopl.io/
 [The Go Programming Language Example Programs]: https://github.com/adonovan/gopl.io/
-[Dave Cheney的golang博客]: dave.cheney.net
+[Dave Cheney的golang博客]: https://dave.cheney.net
 [High Performance Go Workshop - Dave Cheney]: https://dave.cheney.net/high-performance-go-workshop/gopherchina-2019.html?from=singlemessage&isappinstalled=0
 
 [go-web-framework-benchmark]: https://github.com/smallnest/go-web-framework-benchmark

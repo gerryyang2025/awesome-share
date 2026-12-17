@@ -2,6 +2,7 @@
 layout: post
 title:  "Clang in Action"
 date:   2022-09-08 18:00:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: [GCC/Clang]
 tags:
   - Clang
@@ -1170,7 +1171,7 @@ $ ./clang-tidy --checks="-*,performance-JLibTest" test.cc
 
 同样，可以在项目根目录下添加`.clang-format`文件，实现代码的自动格式化。
 
-可以参考：[CPP ClangFormat in Action](http://gerryyang.com/c/c++/2022/04/13/cpp-clangformat-in-action.html)
+可以参考：[CPP ClangFormat in Action]({% post_url 2022-04-13-cpp-clangformat-in-action %})
 
 
 ## Q&A

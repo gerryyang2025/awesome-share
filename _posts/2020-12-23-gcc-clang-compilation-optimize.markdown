@@ -2,6 +2,7 @@
 layout: post
 title:  "GCC/Clang Compilation Optimize"
 date:   2021-02-13 14:00:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: [GCC/Clang]
 tags:
   - GCC/Clang
@@ -725,7 +726,7 @@ It doesn't have its own category in the [list of attributes](https://clang.llvm.
 
 Also, looking at the version with parameters, if I remove it there, both functions are inlined. So clang seems to at least know it.
 
-related: [noinline attribute is not respected in -O1 and above #3409](github.com/emscripten-core/emscripten/issues/3409)
+related: [noinline attribute is not respected in -O1 and above #3409](https://github.com/emscripten-core/emscripten/issues/3409)
 
 `__attribute__((noinline))` prevents the compiler from inlining the function. It doesn't prevent it from doing constant folding. In this case, the compiler was able to recognize that there was no need to call `inner_noinline`, either as an inline insertion or an out-of-line call. It could just replace the function call with the constant `3`.
 

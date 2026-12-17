@@ -2,6 +2,7 @@
 layout: post
 title:  "AI Coding in Action"
 date:   2025-12-01 12:30:00 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 categories: ML
 tags:
   - AI Coding
@@ -443,7 +444,7 @@ AI 模型不止于生成文本，它们实际上可以通过工具调用动态�
 
 Spec-driven development means writing a “spec” before writing code with AI (“documentation first”). The spec becomes the source of truth for the human and the AI.
 
-另见：http://gerryyang.com/ml/2025/11/25/sdd-in-action.html
+另见：[Specification-Driven Development (SDD) in Action]({% post_url 2025-11-25-sdd-in-action %})
 
 
 # 安全规范

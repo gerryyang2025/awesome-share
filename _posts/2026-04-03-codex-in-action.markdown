@@ -2,7 +2,7 @@
 layout: post
 title:  "Codex in Action"
 date:   2026-04-03 14:00:00 +0800
-last_modified_at: 2026-11-17 12:15:21 +0800
+last_modified_at: 2026-12-17 16:46:23 +0800
 description: "全面介绍 OpenAI Codex 的核心能力、多种接入方式（桌面应用、CLI、IDE 插件、网页版）、通过 cc-switch 接入第三方模型、定价计划及其与 Claude Code 的对比，是使用 Codex 的参考指南。"
 categories: AI
 tags:
@@ -716,10 +716,10 @@ git checkout main && git branch -D feature/codex-task-1
 | 开源 | OpenAI — codex-plugin-cc（Claude Code 内调用 Codex） | [github.com/openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) |
 | 开源 | cc-switch（多工具 API 供应商切换，含 Codex 第三方接入） | [github.com/farion1231/cc-switch](https://github.com/farion1231/cc-switch) |
 | 开源 | cc-switch — Codex 保留官方登录同时接第三方 API 指南 | [codex-official-auth-preservation-guide](https://github.com/farion1231/cc-switch/blob/main/docs/guides/codex-official-auth-preservation-guide-en.md) |
-| 站内 | MiniMax 使用指南（cc-switch 配置 Claude Code 示例） | [2026-02-28-minimax-in-action](/_posts/2026-02-28-minimax-in-action.markdown) |
-| 站内 | Superpowers 使用指南（技能库、口令、最佳实践） | [2026-06-05-superpowers-in-action](/_posts/2026-06-05-superpowers-in-action.markdown) |
+| 站内 | MiniMax 使用指南（cc-switch 配置 Claude Code 示例） | [2026-02-28-minimax-in-action]({% post_url 2026-02-28-minimax-in-action %}) |
+| 站内 | Superpowers 使用指南（技能库、口令、最佳实践） | [2026-06-05-superpowers-in-action]({% post_url 2026-06-05-superpowers-in-action %}) |
 | 第三方 | Builder.io — Codex vs Claude Code 对比 | [builder.io/blog/codex-vs-claude-code](https://www.builder.io/blog/codex-vs-claude-code) |
 | 博客 | Builder.io — Writing a good AGENTS.md | [builder.io/blog/agents-md](https://www.builder.io/blog/agents-md) |
 | 博客 | Builder.io — Cursor Tips | [builder.io/blog/cursor-tips](https://www.builder.io/blog/cursor-tips) |
 | 博客 | Builder.io — Claude Code Tips | [builder.io/blog/claude-code](https://www.builder.io/blog/claude-code) |
-| 开源 | Chirpy 主题使用指南（本文参考格式） | [2026-03-21-chirpy-theme-in-action](/_posts/2026-03-21-chirpy-theme-in-action.markdown) |
+| 开源 | Chirpy 主题使用指南（本文参考格式） | [2026-03-21-chirpy-theme-in-action]({% post_url 2026-03-21-chirpy-theme-in-action %}) |
