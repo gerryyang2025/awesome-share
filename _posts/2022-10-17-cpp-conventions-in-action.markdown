@@ -2,6 +2,7 @@
 layout: post
 title:  "CPP Conventions in Action"
 date:   2025-07-14 12:00:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [C/C++]
 tags:
   - CPP Conventions
@@ -186,22 +187,22 @@ Catching by value is problematic in the face of inheritance hierarchies. Suppose
 
 1. 在异常处理中途释放资源后重新抛出
 
-```cpp
-catch (...) {
-    cleanupResources();  // 释放资源
-    throw;              // 保留原始异常继续传播
-}
-```
+   ```cpp
+   catch (...) {
+       cleanupResources();  // 释放资源
+       throw;              // 保留原始异常继续传播
+   }
+   ```
 
 
 2. 在记录日志后保留原始异常信息
 
-```cpp
-catch (const std::exception& e) {
-    logError(e.what());  // 记录错误
-    throw;               // 继续传播原始异常
-}
-```
+   ```cpp
+   catch (const std::exception& e) {
+       logError(e.what());  // 记录错误
+       throw;               // 继续传播原始异常
+   }
+   ```
 
 
 3. 实现异常处理中间层时保持异常类型透明性

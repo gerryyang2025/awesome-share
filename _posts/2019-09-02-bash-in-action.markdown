@@ -2,6 +2,7 @@
 layout: post
 title:  "Bash in Action"
 date:   2019-09-02 17:00:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [Bash]
 tags:
   - Bash
@@ -3090,31 +3091,31 @@ A solution that does not require additional tools would be prefered.
 
 1. Use a lock directory. Directory creation is atomic under linux and unix and *BSD and a lot of other OSes.
 
-```bash
-if mkdir $LOCKDIR
-then
-    # Do important, exclusive stuff
-    if rmdir $LOCKDIR
-    then
-        echo "Victory is mine"
-    else
-        echo "Could not remove lock dir" >&2
-    fi
-else
-    # Handle error condition
-    ...
-fi
-```
+   ```bash
+   if mkdir $LOCKDIR
+   then
+       # Do important, exclusive stuff
+       if rmdir $LOCKDIR
+       then
+           echo "Victory is mine"
+       else
+           echo "Could not remove lock dir" >&2
+       fi
+   else
+       # Handle error condition
+       ...
+   fi
+   ```
 
 
 2. `pidof -o %PPID -x $0` gets the PID of the existing script if its already running or exits with error code 1 if no other script is running
 
-```bash
-#!/bin/bash
+   ```bash
+   #!/bin/bash
 
-# Check if another instance of script is running
-pidof -o %PPID -x $0 >/dev/null && echo "ERROR: Script $0 already running" && exit 1
-```
+   # Check if another instance of script is running
+   pidof -o %PPID -x $0 >/dev/null && echo "ERROR: Script $0 already running" && exit 1
+   ```
 
 
 * [How to make sure only one instance of a bash script runs?](https://unix.stackexchange.com/questions/48505/how-to-make-sure-only-one-instance-of-a-bash-script-runs)

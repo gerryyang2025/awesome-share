@@ -2,6 +2,7 @@
 layout: post
 title:  "TCP/IP in Action"
 date:   2020-09-08 14:30:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [TCP/IP]
 tags:
   - TCP/IP
@@ -28,16 +29,16 @@ TCP关闭连接如上图下半部分的四次握手实现。发起终止的一�
 
 1. `TIME_WAIT` 状态可以重用，这样即使 `TIME_WAIT` 占满了所有端口，也不会拒绝新的请求
 
-```text
-echo 1 > /proc/sys/net/ipv4/tcp_tw_reuse
-```
+   ```text
+   echo 1 > /proc/sys/net/ipv4/tcp_tw_reuse
+   ```
 
 
 2. `TIME_WAIT` 尽快回收
 
-```text
-echo 1 > /proc/sys/net/ipv4/tcp_tw_recycle
-```
+   ```text
+   echo 1 > /proc/sys/net/ipv4/tcp_tw_recycle
+   ```
 
 
 > tcp_tw_recycle 打开后能在很短的时间能将 `TIME_WAIT` 的端口回收（但是具体时间并未找到相应的资料，测试观察在1秒左右）。同时，打开加速回收或者允许重用，存在一定的问题，例如，发起方(client) 在发出最后一个 **ACK** 后立即被回收，而 **ACK** 丢失，接受方超时重发 **FIN**，恰好此时发起方使用刚才的端口建立起新的连接，那它将收到一个 **FIN**，从而可能引发异常被动关闭。

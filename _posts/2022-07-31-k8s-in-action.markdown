@@ -2,7 +2,7 @@
 layout: post
 title:  "Kubernetes in Action"
 date:   2022-07-31 16:30:00 +0800
-last_modified_at: 2026-12-08 13:07:06 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: 云原生
 tags:
   - Kubernetes
@@ -3107,113 +3107,113 @@ Connection: close
 
 更细一点的 `kubectl` 检查步骤如下。
 
-> 1. kubectl get svc -n jmesh-namesvr jmesh-namesvr-oms -o wide
+1. > kubectl get svc -n jmesh-namesvr jmesh-namesvr-oms -o wide
 
-作用：获取命名空间 `jmesh-namesvr` 中名为 `jmesh-namesvr-oms` 的 Service 详细信息，并通过 `-o wide` 额外展示 Cluster IP、外部 IP、端口映射、选择器等字段。
+   作用：获取命名空间 `jmesh-namesvr` 中名为 `jmesh-namesvr-oms` 的 Service 详细信息，并通过 `-o wide` 额外展示 Cluster IP、外部 IP、端口映射、选择器等字段。
 
-输出示例：
+   输出示例：
 
-```text
-root:~$ kubectl get svc -n jmesh-namesvr jmesh-namesvr-oms -o wide
-NAME                TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE   SELECTOR
-jmesh-namesvr-oms   NodePort   9.165.175.237   <none>        9200:31457/TCP   10m   app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms
-```
+   ```text
+   root:~$ kubectl get svc -n jmesh-namesvr jmesh-namesvr-oms -o wide
+   NAME                TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE   SELECTOR
+   jmesh-namesvr-oms   NodePort   9.165.175.237   <none>        9200:31457/TCP   10m   app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms
+   ```
 
-使用场景：
+   使用场景：
 
-* 快速查看服务的 IP、端口和选择器，确认 Service 是否已正确创建。
-* 验证 Service 类型（ClusterIP、NodePort、LoadBalancer 等）和外部访问方式。
-* 通过选择器为后续排查 Pod 是否匹配提供依据。
+   * 快速查看服务的 IP、端口和选择器，确认 Service 是否已正确创建。
+   * 验证 Service 类型（ClusterIP、NodePort、LoadBalancer 等）和外部访问方式。
+   * 通过选择器为后续排查 Pod 是否匹配提供依据。
 
-> 2. kubectl get endpoints -n jmesh-namesvr jmesh-namesvr-oms
+2. > kubectl get endpoints -n jmesh-namesvr jmesh-namesvr-oms
 
-作用：获取与服务 `jmesh-namesvr-oms` 关联的 `Endpoints` 资源。它记录了当前真实承接流量的后端 Pod IP 和端口列表，由 Kubernetes 根据 Service 的选择器自动维护。
+   作用：获取与服务 `jmesh-namesvr-oms` 关联的 `Endpoints` 资源。它记录了当前真实承接流量的后端 Pod IP 和端口列表，由 Kubernetes 根据 Service 的选择器自动维护。
 
-输出示例：
+   输出示例：
 
-```text
-root:~$ kubectl get endpoints -n jmesh-namesvr jmesh-namesvr-oms
-NAME                ENDPOINTS            AGE
-jmesh-namesvr-oms   9.165.169.113:8081   15m
-```
+   ```text
+   root:~$ kubectl get endpoints -n jmesh-namesvr jmesh-namesvr-oms
+   NAME                ENDPOINTS            AGE
+   jmesh-namesvr-oms   9.165.169.113:8081   15m
+   ```
 
-使用场景：
+   使用场景：
 
-* 检查服务后端是否存在健康 Pod；若 `ENDPOINTS` 为空，流量无法被正常转发。
-* 确认 Pod IP 和端口是否与预期一致，定位服务不可达问题。
-* 验证 Service 的选择器是否正确匹配到了 Pod。
+   * 检查服务后端是否存在健康 Pod；若 `ENDPOINTS` 为空，流量无法被正常转发。
+   * 确认 Pod IP 和端口是否与预期一致，定位服务不可达问题。
+   * 验证 Service 的选择器是否正确匹配到了 Pod。
 
-> 3. kubectl get pods -n jmesh-namesvr -l app.kubernetes.io/name=jmesh-namesvr-oms --show-labels
+3. > kubectl get pods -n jmesh-namesvr -l app.kubernetes.io/name=jmesh-namesvr-oms --show-labels
 
-作用：列出命名空间 `jmesh-namesvr` 下所有带有 `app.kubernetes.io/name=jmesh-namesvr-oms` 标签的 Pod，并通过 `--show-labels` 展示完整标签，便于与 Service selector 做比对。
+   作用：列出命名空间 `jmesh-namesvr` 下所有带有 `app.kubernetes.io/name=jmesh-namesvr-oms` 标签的 Pod，并通过 `--show-labels` 展示完整标签，便于与 Service selector 做比对。
 
-输出示例：
+   输出示例：
 
-```text
-root:~$ kubectl get pods -n jmesh-namesvr -l app.kubernetes.io/name=jmesh-namesvr-oms --show-labels
-NAME                                 READY   STATUS    RESTARTS   AGE   LABELS
-jmesh-namesvr-oms-8489564d64-bgzgk   1/1     Running   0          15m   app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms,io.tencent.bcs.clusterid=BCS-K8S-26067,io.tencent.bcs.controller.name=jmesh-namesvr-oms,io.tencent.bcs.controller.type=Deployment,io.tencent.bcs.namespace=jmesh-namesvr,io.tencent.paas.projectid=4d7b969b89c94ebcbac2338e2f5ff845,io.tencent.paas.source_type=helm,pod-template-hash=8489564d64
-```
+   ```text
+   root:~$ kubectl get pods -n jmesh-namesvr -l app.kubernetes.io/name=jmesh-namesvr-oms --show-labels
+   NAME                                 READY   STATUS    RESTARTS   AGE   LABELS
+   jmesh-namesvr-oms-8489564d64-bgzgk   1/1     Running   0          15m   app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms,io.tencent.bcs.clusterid=BCS-K8S-26067,io.tencent.bcs.controller.name=jmesh-namesvr-oms,io.tencent.bcs.controller.type=Deployment,io.tencent.bcs.namespace=jmesh-namesvr,io.tencent.paas.projectid=4d7b969b89c94ebcbac2338e2f5ff845,io.tencent.paas.source_type=helm,pod-template-hash=8489564d64
+   ```
 
-使用场景：
+   使用场景：
 
-* 确认被 Service 选择器命中的 Pod 是否处于 `Running` 状态，`READY` 是否正常。
-* 查看 Pod 的详细标签并与 Service selector 做逐项比对。
-* 当 `Endpoints` 为空时，快速确认到底是没 Pod、标签不匹配，还是 Pod 本身异常。
+   * 确认被 Service 选择器命中的 Pod 是否处于 `Running` 状态，`READY` 是否正常。
+   * 查看 Pod 的详细标签并与 Service selector 做逐项比对。
+   * 当 `Endpoints` 为空时，快速确认到底是没 Pod、标签不匹配，还是 Pod 本身异常。
 
-> 4. kubectl describe svc -n jmesh-namesvr jmesh-namesvr-oms
+4. > kubectl describe svc -n jmesh-namesvr jmesh-namesvr-oms
 
-作用：以详细描述的方式展示服务 `jmesh-namesvr-oms` 的完整信息，包括元数据、选择器、端口、Endpoints 和事件（Events）等，是定位异常行为时最常用的命令之一。
+   作用：以详细描述的方式展示服务 `jmesh-namesvr-oms` 的完整信息，包括元数据、选择器、端口、Endpoints 和事件（Events）等，是定位异常行为时最常用的命令之一。
 
-输出示例：
+   输出示例：
 
-```text
-root:~$ kubectl get pods -n jmesh-namesvr -l app.kubernetes.io/name=jmesh-namesvr-oms --show-labels
-NAME                                 READY   STATUS    RESTARTS   AGE   LABELS
-jmesh-namesvr-oms-8489564d64-bgzgk   1/1     Running   0          15m   app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms,io.tencent.bcs.clusterid=BCS-K8S-26067,io.tencent.bcs.controller.name=jmesh-namesvr-oms,io.tencent.bcs.controller.type=Deployment,io.tencent.bcs.namespace=jmesh-namesvr,io.tencent.paas.projectid=4d7b969b89c94ebcbac2338e2f5ff845,io.tencent.paas.source_type=helm,pod-template-hash=8489564d64
-root:~$
-root:~$ kubectl describe svc -n jmesh-namesvr jmesh-namesvr-oms
-Name:                     jmesh-namesvr-oms
-Namespace:                jmesh-namesvr
-Labels:                   app.kubernetes.io/instance=jmesh-namesvr-oms
-                          app.kubernetes.io/managed-by=Helm
-                          app.kubernetes.io/name=jmesh-namesvr-oms
-                          app.kubernetes.io/version=1.0.0
-                          helm.sh/chart=jmesh-namesvr-oms-1.0.0
-                          io.tencent.bcs.clusterid=BCS-K8S-26067
-                          io.tencent.bcs.controller.name=jmesh-namesvr-oms
-                          io.tencent.bcs.controller.type=Service
-                          io.tencent.bcs.namespace=jmesh-namesvr
-                          io.tencent.paas.creator=gerryyang
-                          io.tencent.paas.projectid=4d7b969b89c94ebcbac2338e2f5ff845
-                          io.tencent.paas.source_type=helm
-                          io.tencent.paas.updator=gerryyang
-Annotations:              io.tencent.bcs.clusterid: BCS-K8S-26067
-                          io.tencent.paas.creator: gerryyang
-                          io.tencent.paas.updator: gerryyang
-                          io.tencent.paas.version: 1.0.0
-                          meta.helm.sh/release-name: jmesh-namesvr-oms
-                          meta.helm.sh/release-namespace: jmesh-namesvr
-Selector:                 app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms
-Type:                     NodePort
-IP:                       9.165.175.237
-Port:                     service  9200/TCP
-TargetPort:               8081/TCP
-NodePort:                 service  31457/TCP
-Endpoints:                9.165.169.113:8081
-Session Affinity:         None
-External Traffic Policy:  Cluster
-Events:
-  Type    Reason           Age   From                Message
-  ----    ------           ----  ----                -------
-  Normal  EnsuringService  16m   service-controller  Deleted Loadbalancer
-```
+   ```text
+   root:~$ kubectl get pods -n jmesh-namesvr -l app.kubernetes.io/name=jmesh-namesvr-oms --show-labels
+   NAME                                 READY   STATUS    RESTARTS   AGE   LABELS
+   jmesh-namesvr-oms-8489564d64-bgzgk   1/1     Running   0          15m   app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms,io.tencent.bcs.clusterid=BCS-K8S-26067,io.tencent.bcs.controller.name=jmesh-namesvr-oms,io.tencent.bcs.controller.type=Deployment,io.tencent.bcs.namespace=jmesh-namesvr,io.tencent.paas.projectid=4d7b969b89c94ebcbac2338e2f5ff845,io.tencent.paas.source_type=helm,pod-template-hash=8489564d64
+   root:~$
+   root:~$ kubectl describe svc -n jmesh-namesvr jmesh-namesvr-oms
+   Name:                     jmesh-namesvr-oms
+   Namespace:                jmesh-namesvr
+   Labels:                   app.kubernetes.io/instance=jmesh-namesvr-oms
+                             app.kubernetes.io/managed-by=Helm
+                             app.kubernetes.io/name=jmesh-namesvr-oms
+                             app.kubernetes.io/version=1.0.0
+                             helm.sh/chart=jmesh-namesvr-oms-1.0.0
+                             io.tencent.bcs.clusterid=BCS-K8S-26067
+                             io.tencent.bcs.controller.name=jmesh-namesvr-oms
+                             io.tencent.bcs.controller.type=Service
+                             io.tencent.bcs.namespace=jmesh-namesvr
+                             io.tencent.paas.creator=gerryyang
+                             io.tencent.paas.projectid=4d7b969b89c94ebcbac2338e2f5ff845
+                             io.tencent.paas.source_type=helm
+                             io.tencent.paas.updator=gerryyang
+   Annotations:              io.tencent.bcs.clusterid: BCS-K8S-26067
+                             io.tencent.paas.creator: gerryyang
+                             io.tencent.paas.updator: gerryyang
+                             io.tencent.paas.version: 1.0.0
+                             meta.helm.sh/release-name: jmesh-namesvr-oms
+                             meta.helm.sh/release-namespace: jmesh-namesvr
+   Selector:                 app.kubernetes.io/instance=jmesh-namesvr-oms,app.kubernetes.io/name=jmesh-namesvr-oms
+   Type:                     NodePort
+   IP:                       9.165.175.237
+   Port:                     service  9200/TCP
+   TargetPort:               8081/TCP
+   NodePort:                 service  31457/TCP
+   Endpoints:                9.165.169.113:8081
+   Session Affinity:         None
+   External Traffic Policy:  Cluster
+   Events:
+     Type    Reason           Age   From                Message
+     ----    ------           ----  ----                -------
+     Normal  EnsuringService  16m   service-controller  Deleted Loadbalancer
+   ```
 
-使用场景：
+   使用场景：
 
-* 查看服务配置细节，包括选择器、端口映射、会话亲和性等信息。
-* 查看与 Service 相关的事件，例如负载均衡器变更、异常告警等。
-* 当服务行为异常时，作为 `get` 命令之后的深入检查入口。
+   * 查看服务配置细节，包括选择器、端口映射、会话亲和性等信息。
+   * 查看与 Service 相关的事件，例如负载均衡器变更、异常告警等。
+   * 当服务行为异常时，作为 `get` 命令之后的深入检查入口。
 
 ### 3. 检查 Ingress 资源是否正确指向 OMS Service
 

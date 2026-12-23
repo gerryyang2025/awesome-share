@@ -2,7 +2,7 @@
 layout: post
 title:  "100 Go Mistakes and How to Avoid Them"
 date:   2025-12-24 20:30:00 +0800
-last_modified_at: 2026-11-20 10:55:12 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [GoLang]
 tags:
   - 100 Go Mistakes
@@ -5599,36 +5599,36 @@ func listing3() {
 
 **最佳实践**
 
-> 1. 数组：用索引或指针避免复制
+1. > 数组：用索引或指针避免复制
 
-```go
-// ❌ 大数组复制开销大，且修改看不到
-for i, v := range bigArray {
-    bigArray[i] = ...
-    _ = v  // v 是旧值
-}
+   ```go
+   // ❌ 大数组复制开销大，且修改看不到
+   for i, v := range bigArray {
+       bigArray[i] = ...
+       _ = v  // v 是旧值
+   }
 
-// ✅ 使用指针，避免复制且修改可见
-for i, v := range &bigArray {
-    bigArray[i] = ...
-    _ = v
-}
-```
+   // ✅ 使用指针，避免复制且修改可见
+   for i, v := range &bigArray {
+       bigArray[i] = ...
+       _ = v
+   }
+   ```
 
-> 2. 切片：明确 range 的固定长度语义
+2. > 切片：明确 range 的固定长度语义
 
-```go
-// ✅ 使用 range 时记住长度固定
-s := []int{0, 1, 2}
-for range s {
-    s = append(s, 10)  // 安全，不会无限循环
-}
+   ```go
+   // ✅ 使用 range 时记住长度固定
+   s := []int{0, 1, 2}
+   for range s {
+       s = append(s, 10)  // 安全，不会无限循环
+   }
 
-// ⚠️ 使用经典 for 循环时要小心
-for i := 0; i < len(s); i++ {
-    s = append(s, 10)  // 危险，可能无限循环
-}
-```
+   // ⚠️ 使用经典 for 循环时要小心
+   for i := 0; i < len(s); i++ {
+       s = append(s, 10)  // 危险，可能无限循环
+   }
+   ```
 
 总结：
 

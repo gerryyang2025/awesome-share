@@ -2,7 +2,7 @@
 layout: post
 title:  "Superpowers：让 AI 编程代理具备工程化超能力"
 date:   2026-06-05 12:47:52 +0800
-last_modified_at: 2026-11-17 12:15:21 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 description: "介绍 obra/superpowers 的核心理念、技能库、完整开发工作流与最佳实践，含 Cursor 安装与端到端使用示例，帮助读者快速上手 agentic 软件工程方法论。"
 categories: Tools
 tags:
@@ -363,34 +363,34 @@ Superpowers 安装后，多数场景会**自动**加载对应技能。若代理�
 
 3. **writing-plans** 产出计划片段（示意）：
 
-````markdown
-### Task 1: Rate limiter core
+   ````markdown
+   ### Task 1: Rate limiter core
 
-**Files:**
-- Create: `src/middleware/rateLimit.ts`
-- Test: `tests/middleware/rateLimit.test.ts`
+   **Files:**
+   - Create: `src/middleware/rateLimit.ts`
+   - Test: `tests/middleware/rateLimit.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+   - [ ] **Step 1: Write the failing test**
 
-```typescript
-test('returns 429 when IP exceeds limit', () => {
-  const limiter = createRateLimiter({ max: 2, windowMs: 1000 });
-  const req = { ip: '1.2.3.4' } as Request;
-  const res = mockResponse();
+   ```typescript
+   test('returns 429 when IP exceeds limit', () => {
+     const limiter = createRateLimiter({ max: 2, windowMs: 1000 });
+     const req = { ip: '1.2.3.4' } as Request;
+     const res = mockResponse();
 
-  limiter(req, res, next);
-  limiter(req, res, next);
-  limiter(req, res, next);
+     limiter(req, res, next);
+     limiter(req, res, next);
+     limiter(req, res, next);
 
-  expect(res.status).toHaveBeenCalledWith(429);
-});
-```
+     expect(res.status).toHaveBeenCalledWith(429);
+   });
+   ```
 
-- [ ] **Step 2: Run test to verify it fails**
+   - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npm test -- rateLimit.test.ts`
-Expected: FAIL — `createRateLimiter` not defined
-````
+   Run: `npm test -- rateLimit.test.ts`
+   Expected: FAIL — `createRateLimiter` not defined
+   ````
 
 4. **subagent-driven-development**（或中小型改动时用 **executing-plans** Inline 执行）：按 Task 推进，Subagent 模式下每 Task 新子代理 → Spec 评审 → 质量评审。
 
@@ -416,23 +416,23 @@ Expected: FAIL — `createRateLimiter` not defined
 2. **阶段 1**：复现步骤、读校验链路、查最近改动。
 3. **阶段 4 + TDD**：
 
-```typescript
-// RED
-test('rejects empty email', async () => {
-  const result = await submitForm({ email: '' });
-  expect(result.error).toBe('Email required');
-});
+   ```typescript
+   // RED
+   test('rejects empty email', async () => {
+     const result = await submitForm({ email: '' });
+     expect(result.error).toBe('Email required');
+   });
 
-// 确认 FAIL: expected 'Email required', got undefined
+   // 确认 FAIL: expected 'Email required', got undefined
 
-// GREEN — 最小修复
-function submitForm(data: FormData) {
-  if (!data.email?.trim()) {
-    return { error: 'Email required' };
-  }
-  // ...
-}
-```
+   // GREEN — 最小修复
+   function submitForm(data: FormData) {
+     if (!data.email?.trim()) {
+       return { error: 'Email required' };
+     }
+     // ...
+   }
+   ```
 
 4. 跑全量测试，再进入 `finishing-a-development-branch`（若已在功能分支上）。
 

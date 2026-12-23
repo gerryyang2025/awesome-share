@@ -2,7 +2,7 @@
 layout: post
 title:  "Kubernetes 集群 Pod 绑核：用 CPU Manager static 策略做性能优化"
 date:   2026-12-22 17:44:38 +0800
-last_modified_at: 2026-12-22 17:45:38 +0800
+last_modified_at: 2026-12-23 16:29:36 +0800
 description: "说明 Kubernetes 节点如何用 CPU Manager 的 static 策略给 Pod 绑核：节点要打开 static，Pod 的 QoS 必须是 Guaranteed，需要绑核的容器还要把 CPU 写成完整核心数。文中给出已有节点改策略、Guaranteed 清单、进容器核对 cpuset，以及常见失败原因。"
 categories: 云原生
 tags:
@@ -123,30 +123,30 @@ CPU 管理器策略只在 kubelet 创建新 Pod 时生效。已经在节点上�
 
 1. **腾空节点。** 先把业务 Pod 迁走，避免改策略期间节点上还留着旧的 CPU 分配。
 
-```bash
-kubectl drain <node-name> --ignore-daemonsets --delete-emptydir-data
-```
+   ```bash
+   kubectl drain <node-name> --ignore-daemonsets --delete-emptydir-data
+   ```
 
 2. **停止 kubelet。**
 
-```bash
-systemctl stop kubelet
-```
+   ```bash
+   systemctl stop kubelet
+   ```
 
 3. **删除旧的 CPU 管理器状态文件。** 默认路径是 `/var/lib/kubelet/cpu_manager_state`。如果改过 kubelet 的 `--root-dir`，文件在配置的 root-dir 下。路径不确定时，查看 `journalctl -u kubelet` 的报错，里面会写出 kubelet 正在读取的检查点路径。删除这个文件，是为了清掉 CPU Manager 维护的旧状态，避免新策略生成的 cpu-set 与旧记录冲突。
 
-```bash
-rm -f /var/lib/kubelet/cpu_manager_state
-```
+   ```bash
+   rm -f /var/lib/kubelet/cpu_manager_state
+   ```
 
 4. **编辑 kubelet 配置，把 CPU 管理器策略改成目标值。** 已有节点同样要把 `--cpu-manager-policy` 设为 `static`，并保证预留 CPU 大于 0。
 
 5. **启动 kubelet。**
 
-```bash
-systemctl start kubelet
-systemctl status kubelet
-```
+   ```bash
+   systemctl start kubelet
+   systemctl status kubelet
+   ```
 
 kubelet 恢复正常后，再让节点重新接收 Pod：
 
@@ -345,29 +345,29 @@ kubectl get pod game-server-pinned -o jsonpath='{.status.containerStatuses[0].co
 
 1. 确认当前策略仍是默认的 `none`，并记下节点可分配 CPU。
 
-```bash
-kubectl describe node worker-01 | sed -n '/Capacity:/,/Allocatable:/p'
-ps -ef | grep '[k]ubelet'
-```
+   ```bash
+   kubectl describe node worker-01 | sed -n '/Capacity:/,/Allocatable:/p'
+   ps -ef | grep '[k]ubelet'
+   ```
 
 2. 按上一节的五步，把 `worker-01` 的策略改成 `static`，删除 `cpu_manager_state` 后重新启动 kubelet，再 `uncordon`。
 
 3. 提交 Guaranteed 且 CPU 为 `"2"` 的 Pod，并确认它被调度到 `worker-01`。
 
-```bash
-kubectl apply -f game-server-pinned.yaml
-kubectl get pod game-server-pinned -o wide
-kubectl get pod game-server-pinned -o jsonpath='{.status.qosClass}{"\n"}'
-```
+   ```bash
+   kubectl apply -f game-server-pinned.yaml
+   kubectl get pod game-server-pinned -o wide
+   kubectl get pod game-server-pinned -o jsonpath='{.status.qosClass}{"\n"}'
+   ```
 
 4. 进入容器，按节点的 cgroup 版本读取 CPU 集合。
 
-```bash
-kubectl exec -it game-server-pinned -- cat /sys/fs/cgroup/cpuset/cpuset.cpus
-# 若上一条提示文件不存在，改用：
-kubectl exec -it game-server-pinned -- cat /sys/fs/cgroup/cpuset.cpus.effective
-kubectl exec -it game-server-pinned -- grep Cpus_allowed_list /proc/self/status
-```
+   ```bash
+   kubectl exec -it game-server-pinned -- cat /sys/fs/cgroup/cpuset/cpuset.cpus
+   # 若上一条提示文件不存在，改用：
+   kubectl exec -it game-server-pinned -- cat /sys/fs/cgroup/cpuset.cpus.effective
+   kubectl exec -it game-server-pinned -- grep Cpus_allowed_list /proc/self/status
+   ```
 
 5. 看到恰好 2 个 CPU 序号后，再对照业务指标。绑核的收益通常出现在 P99 延迟、CPU 缓存命中和限流次数上。平均值变好、长尾不动时，还要继续查锁竞争、NUMA 远端内存和日志边车是否仍在共享池里抢核。
 

@@ -2,6 +2,7 @@
 layout: post
 title:  "MongoDB in Action"
 date:   2025-03-12 12:30:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: 数据库
 tags:
   - MongoDB
@@ -130,48 +131,48 @@ sudo yum install libcurl openssl xz-libs
 
 Follow these steps to manually install MongoDB Community Edition from the `.tgz`.
 
-> 1. Download the tarball.
+1. > Download the tarball.
 
-After you have installed the required prerequisite packages, download the MongoDB Community `tgz` tarball from the following link: [MongoDB Download Center](https://www.mongodb.com/try/download/community?tck=docs_server)
+   After you have installed the required prerequisite packages, download the MongoDB Community `tgz` tarball from the following link: [MongoDB Download Center](https://www.mongodb.com/try/download/community?tck=docs_server)
 
-* In the **Version** dropdown, select the version of MongoDB to download.
-* In the **Platform** dropdown, select your operating system version and architecture.
-* In the **Package** dropdown, select **tgz**.
-* Click **Download**.
+   * In the **Version** dropdown, select the version of MongoDB to download.
+   * In the **Platform** dropdown, select your operating system version and architecture.
+   * In the **Package** dropdown, select **tgz**.
+   * Click **Download**.
 
-> 2. Extract the files from the downloaded archive.
+2. > Extract the files from the downloaded archive.
 
-For example, from a system shell, you can extract using the `tar` command:
+   For example, from a system shell, you can extract using the `tar` command:
 
-```bash
-tar -zxvf mongodb-linux-*-8.0.12.tgz
-```
-
-
-> 3. Ensure the binaries are in a directory listed in your PATH environment variable.
-
-The MongoDB binaries are in the `bin/` directory of the tarball. You can either:
-
-* Copy the binaries into a directory listed in your `PATH` variable, such as `/usr/local/bin` (Update `/path/to/the/mongodb-directory/` with your installation directory as appropriate)
-
-```bash
-sudo cp /path/to/the/mongodb-directory/bin/* /usr/local/bin/
-```
+   ```bash
+   tar -zxvf mongodb-linux-*-8.0.12.tgz
+   ```
 
 
-* Create symbolic links to the binaries from a directory listed in your `PATH` variable, such as `/usr/local/bin` (Update `/path/to/the/mongodb-directory/` with your installation directory as appropriate):
+3. > Ensure the binaries are in a directory listed in your PATH environment variable.
 
-```bash
-# ln [OPTION]... [-T] TARGET LINK_NAME
-sudo ln -s  /path/to/the/mongodb-directory/bin/* /usr/local/bin/
-```
+   The MongoDB binaries are in the `bin/` directory of the tarball. You can either:
+
+   * Copy the binaries into a directory listed in your `PATH` variable, such as `/usr/local/bin` (Update `/path/to/the/mongodb-directory/` with your installation directory as appropriate)
+
+     ```bash
+     sudo cp /path/to/the/mongodb-directory/bin/* /usr/local/bin/
+     ```
 
 
-> 4. nstall the MongoDB Shell (`mongosh`).
+   * Create symbolic links to the binaries from a directory listed in your `PATH` variable, such as `/usr/local/bin` (Update `/path/to/the/mongodb-directory/` with your installation directory as appropriate):
 
-[Install](https://www.mongodb.com/docs/mongodb-shell/install/) `mongosh` then use the MongoDB Shell to connect to your deployment.
+     ```bash
+     # ln [OPTION]... [-T] TARGET LINK_NAME
+     sudo ln -s  /path/to/the/mongodb-directory/bin/* /usr/local/bin/
+     ```
 
-Download the package for the version of `mongosh` you need from the [MongoDB Download Center](https://www.mongodb.com/try/download/community?tck=docs_server) and uncompress the package.
+
+4. > nstall the MongoDB Shell (`mongosh`).
+
+   [Install](https://www.mongodb.com/docs/mongodb-shell/install/) `mongosh` then use the MongoDB Shell to connect to your deployment.
+
+   Download the package for the version of `mongosh` you need from the [MongoDB Download Center](https://www.mongodb.com/try/download/community?tck=docs_server) and uncompress the package.
 
 
 
@@ -218,18 +219,18 @@ To use a data directory and/or log directory other than the default directories:
 1. Create the new directory or directories.
 2. Edit the configuration file `/etc/mongod.conf` and modify the following fields accordingly:
 
-* [storage.dbPath](https://www.mongodb.com/docs/manual/reference/configuration-options/#mongodb-setting-storage.dbPath) to specify a new data directory path (e.g. `/some/data/directory`)
-* [systemLog.path](https://www.mongodb.com/docs/manual/reference/configuration-options/#mongodb-setting-systemLog.path) to specify a new log file path (e.g. `/some/log/directory/mongod.log`)
+   * [storage.dbPath](https://www.mongodb.com/docs/manual/reference/configuration-options/#mongodb-setting-storage.dbPath) to specify a new data directory path (e.g. `/some/data/directory`)
+   * [systemLog.path](https://www.mongodb.com/docs/manual/reference/configuration-options/#mongodb-setting-systemLog.path) to specify a new log file path (e.g. `/some/log/directory/mongod.log`)
 
 
 3. Ensure that the user running MongoDB has access to the directory or directories:
 
-```bash
-sudo chown -R mongod:mongod <directory>
-```
+   ```bash
+   sudo chown -R mongod:mongod <directory>
+   ```
 
 
-If you change the user that runs the MongoDB process, you **must** give the new user access to these directories.
+   If you change the user that runs the MongoDB process, you **must** give the new user access to these directories.
 
 
 4. Configure SELinux if enforced. See [Configure SELinux](https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-red-hat/#std-label-install-rhel-configure-selinux).

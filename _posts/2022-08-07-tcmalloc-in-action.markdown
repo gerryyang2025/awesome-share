@@ -2,7 +2,7 @@
 layout: post
 title:  "TCMalloc in Action"
 date:   2022-08-07 11:00:00 +0800
-last_modified_at: 2026-11-20 10:55:12 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [Linux Performance]
 tags:
   - TCMalloc
@@ -145,11 +145,11 @@ TCMalloc may operate in one of two fashions:
 
 1. **(default) per-CPU caching, where TCMalloc maintains memory caches local to individual logical cores**. Per-CPU caching is enabled when running TCMalloc on any Linux kernel that utilizes **restartable sequences** (`RSEQ`). **Support for `RSEQ` was merged in Linux 4.18**.
 
-> Linux 4.18 内核支持 TCMalloc per-CPU 工作模式下 Restartable Sequence 优化（乐观并发+重试），避免了传统同步机制（如互斥锁、原子操作）带来的显著性能损耗。参考：https://kib.kiev.ua/kib/rseq.pdf
+   > Linux 4.18 内核支持 TCMalloc per-CPU 工作模式下 Restartable Sequence 优化（乐观并发+重试），避免了传统同步机制（如互斥锁、原子操作）带来的显著性能损耗。参考：https://kib.kiev.ua/kib/rseq.pdf
 
 2. **per-thread caching, where TCMalloc maintains memory caches local to each application thread**. If `RSEQ` is unavailable, TCMalloc reverts to using this legacy behavior.
 
-> **NOTE: the “TC” in TCMalloc refers to Thread Caching, which was originally a distinguishing feature of TCMalloc; the name remains as a legacy.**
+   > **NOTE: the “TC” in TCMalloc refers to Thread Caching, which was originally a distinguishing feature of TCMalloc; the name remains as a legacy.**
 
 In both cases, these cache implementations allows TCMalloc to avoid requiring locks for most memory allocations and deallocations.
 
@@ -1148,18 +1148,18 @@ tcmalloc::MallocExtension::SetMaxTotalThreadCacheBytes(size_t size);
 
 3. 扩容缓存的条件
 
-```python
-if (应用内存 > 1GiB and TCMalloc CPU耗时占比高) or (突发高频分配场景):
-    适当增加 MaxPerCpuCacheSize  # 建议每次增加 25%
-```
+   ```python
+   if (应用内存 > 1GiB and TCMalloc CPU耗时占比高) or (突发高频分配场景):
+       适当增加 MaxPerCpuCacheSize  # 建议每次增加 25%
+   ```
 
 
 4. 缩容缓存的条件
 
-```python
-if (内存敏感型应用) and (监控显示缓存利用率 < 60%):
-    逐步减小 MaxPerCpuCacheSize  # 优先尝试降低 15-20%
-```
+   ```python
+   if (内存敏感型应用) and (监控显示缓存利用率 < 60%):
+       逐步减小 MaxPerCpuCacheSize  # 优先尝试降低 15-20%
+   ```
 
 
 **动态调节的底层逻辑：缓存命中 vs 内存开销的博弈**，TCMalloc 在以下两者间动态平衡：
@@ -1323,19 +1323,19 @@ Within Abseil code, these direct allocation failures are enabled with the Abseil
 
 1. `tcmalloc::allocate_full_XXX`在需要处理复杂情况（如从中央空闲列表获取对象或内存分配采样）时被快速路径内存分配调用。它包含了所有operator new的逻辑，而`malloc_fast_path`只处理重要的子集情况。
 
-这句话说明`allocate_full_XXX`函数在快速路径无法处理的情况下被调用，例如从中央空闲列表获取对象或进行内存分配采样。它包含了所有与C++的operator new相关的逻辑。
+   这句话说明`allocate_full_XXX`函数在快速路径无法处理的情况下被调用，例如从中央空闲列表获取对象或进行内存分配采样。它包含了所有与C++的operator new相关的逻辑。
 
 2. 请注意，这是在tcmalloc命名空间下，以便`pprof`可以自动从growthz/heapz配置文件中过滤掉。
 
-这句话说明这些函数位于tcmalloc命名空间中，这样pprof工具可以自动地从growthz和heapz分析结果中排除这些函数。
+   这句话说明这些函数位于tcmalloc命名空间中，这样pprof工具可以自动地从growthz和heapz分析结果中排除这些函数。
 
 3. 我们有一个稍微复杂的设置，因为我们需要从google_malloc部分的函数中调用钩子，而我们不能将模板放入此部分。因此，由宏构建的3个独立函数。
 
-这句话说明实现这些函数的方式略有不同，因为它们需要在google_malloc部分中调用钩子函数。为了实现这一目标，代码使用了宏来构建3个独立的函数。
+   这句话说明实现这些函数的方式略有不同，因为它们需要在google_malloc部分中调用钩子函数。为了实现这一目标，代码使用了宏来构建3个独立的函数。
 
 4. 另请注意，我们正在仔细安排`MallocHook::GetCallerStackTrace`，以便即使编译器不优化尾调用（例如，给出`-O0`），它也可以正常工作。我们仍然需要`ATTRIBUTE_ALWAYS_INLINE`才能在这种情况下工作，但它在`-O0 -fno-inline`的GCC和Clang中都可以正常工作。也就是说，在这种情况下，我们将获得`tc_new`的堆栈帧，然后是`allocate_full_cpp_throw_oom`的堆栈帧，然后是钩子机制和用户代码的堆栈帧。因此，`GetCallerStackTrace`将在google_malloc部分找到两个连续的堆栈帧，并在tc_new之前正确地“切断”堆栈跟踪。
 
-这句话说明，为了让`MallocHook::GetCallerStackTrace`在不同的编译优化级别下都能正常工作，代码中采用了一些策略。这些策略确保了在不同编译器和优化设置下，`GetCallerStackTrace`都能正确地获取堆栈跟踪信息。
+   这句话说明，为了让`MallocHook::GetCallerStackTrace`在不同的编译优化级别下都能正常工作，代码中采用了一些策略。这些策略确保了在不同编译器和优化设置下，`GetCallerStackTrace`都能正确地获取堆栈跟踪信息。
 
 
 ## 使用 tcmalloc 分配 2044723 大内存的调用堆栈

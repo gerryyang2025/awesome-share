@@ -2,6 +2,7 @@
 layout: post
 title:  "CPP Effective"
 date:   2020-07-13 09:00:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [C/C++]
 tags:
   - CPP Effective
@@ -2400,27 +2401,27 @@ C++规则的设计目标之一是，**保证"类型错误"绝不可能发生**�
 
 1. 旧式转型（C风格）
 
-```cpp
-(T) expression;   // 将expression转型为T
-T(expression);    // 同上
-```
+   ```cpp
+   (T) expression;   // 将expression转型为T
+   T(expression);    // 同上
+   ```
 
 
 2. C++的风格
 
-```cpp
-// 通常被用来将对象的常量性移除（cast away the constness）
-const_cast<T>(expression);
+   ```cpp
+   // 通常被用来将对象的常量性移除（cast away the constness）
+   const_cast<T>(expression);
 
-// 主要用来执行"安全向下转型"（safe downcasting），也就是用来决定某对象是否归属继承体系中的某个类型。它是唯一无法由旧式转型执行的动作，也是唯一可能耗费重大运行成本的转型动作
-dynamic_cast<T>(expression);
+   // 主要用来执行"安全向下转型"（safe downcasting），也就是用来决定某对象是否归属继承体系中的某个类型。它是唯一无法由旧式转型执行的动作，也是唯一可能耗费重大运行成本的转型动作
+   dynamic_cast<T>(expression);
 
-// 低级转型。实际动作及结果，可能取决于编译器，也就表示它不可移植
-reinterpret_cast<T>(expression);
+   // 低级转型。实际动作及结果，可能取决于编译器，也就表示它不可移植
+   reinterpret_cast<T>(expression);
 
-// 用来强迫隐士转换（implicit conversions）。例如，将non-const对象转为cosnt对象，或将int转为double。但是，它无法将const转换为non-const，这个只有const_cast才能办到
-static_cast<T>(expression);
-```
+   // 用来强迫隐士转换（implicit conversions）。例如，将non-const对象转为cosnt对象，或将int转为double。但是，它无法将const转换为non-const，这个只有const_cast才能办到
+   static_cast<T>(expression);
+   ```
 
 
 旧式转型仍然合法，但**新式转型更受欢迎** 。原因是：

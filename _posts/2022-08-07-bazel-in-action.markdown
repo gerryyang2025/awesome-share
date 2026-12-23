@@ -2,6 +2,7 @@
 layout: post
 title:  "Bazel in Action"
 date:   2022-08-07 18:30:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [GCC/Clang]
 tags:
   - Bazel
@@ -3990,44 +3991,44 @@ Looks like Bazel 0.15 [added](https://github.com/bazelbuild/bazel/issues/4460#is
 
 1. Depend on this runfiles library from your build rule:
 
-```text
-cc_binary(
-  name = "my_binary",
-  ...
-  deps = ["@bazel_tools//tools/cpp/runfiles"],
-)
-```
+   ```text
+   cc_binary(
+     name = "my_binary",
+     ...
+     deps = ["@bazel_tools//tools/cpp/runfiles"],
+   )
+   ```
 
 
 2. Include the runfiles library.
 
-```cpp
-#include "tools/cpp/runfiles/runfiles.h"
-using bazel::tools::cpp::runfiles::Runfiles;
-```
+   ```cpp
+   #include "tools/cpp/runfiles/runfiles.h"
+   using bazel::tools::cpp::runfiles::Runfiles;
+   ```
 
 
 3. Create a `Runfiles` object and use `Rlocation` to look up runfile paths:
 
-```cpp
-int main(int argc, char** argv) {
-  std::string error;
-  std::unique_ptr<Runfiles> runfiles(Runfiles::Create(argv[0], &error));
+   ```cpp
+   int main(int argc, char** argv) {
+     std::string error;
+     std::unique_ptr<Runfiles> runfiles(Runfiles::Create(argv[0], &error));
 
-  // Important:
-  //   If this is a test, use Runfiles::CreateForTest(&error).
-  //   Otherwise, if you don't have the value for argv[0] for whatever
-  //   reason, then use Runfiles::Create(&error).
+     // Important:
+     //   If this is a test, use Runfiles::CreateForTest(&error).
+     //   Otherwise, if you don't have the value for argv[0] for whatever
+     //   reason, then use Runfiles::Create(&error).
 
-  if (runfiles == nullptr) {
-    // error handling
-  }
+     if (runfiles == nullptr) {
+       // error handling
+     }
 
-  std::string path = runfiles->Rlocation("my_workspace/path/to/my/data.txt");
+     std::string path = runfiles->Rlocation("my_workspace/path/to/my/data.txt");
 
-  // ...
-}
-```
+     // ...
+   }
+   ```
 
 
 * [Why can't my programs find resource files when using bazel run //package](https://stackoverflow.com/questions/71826978/why-cant-my-programs-find-resource-files-when-using-bazel-run-package)

@@ -2,6 +2,7 @@
 layout: post
 title:  "CMake in Action"
 date:   2020-12-13 11:30:00 +0800
+last_modified_at: 2026-12-23 16:33:30 +0800
 categories: [GCC/Clang]
 tags:
   - CMake
@@ -1992,23 +1993,23 @@ When multiple source files are included into one source file, as is done for uni
 
 3. 参数调优
 
-```makefile
-set_target_properties(my_target PROPERTIES
-    UNITY_BUILD ON
-    UNITY_BUILD_BATCH_SIZE 5       # 控制合并规模
-    UNITY_BUILD_UNIQUE_ID "MY_ID"  # 增强符号唯一性
-)
-```
+   ```makefile
+   set_target_properties(my_target PROPERTIES
+       UNITY_BUILD ON
+       UNITY_BUILD_BATCH_SIZE 5       # 控制合并规模
+       UNITY_BUILD_UNIQUE_ID "MY_ID"  # 增强符号唯一性
+   )
+   ```
 
 
 4. 开发/发布分离配置
 
-```makefile
-option(ENABLE_UNITY_BUILD "Enable faster builds" OFF)
-if(ENABLE_UNITY_BUILD)
-    set_target_properties(my_target PROPERTIES UNITY_BUILD ON)
-endif()
-```
+   ```makefile
+   option(ENABLE_UNITY_BUILD "Enable faster builds" OFF)
+   if(ENABLE_UNITY_BUILD)
+       set_target_properties(my_target PROPERTIES UNITY_BUILD ON)
+   endif()
+   ```
 
 
 
