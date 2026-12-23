@@ -26,6 +26,7 @@ Usage:
   ./optools shell-init    Append rbenv lines to ~/.bashrc (idempotent) so plain ruby/bundle use rbenv
   ./optools run -- CMD    Run CMD with rbenv on PATH (e.g. bundle exec …) without fixing ~/.bashrc
   ./optools liquid-check      Liquid-parse all _posts (tools/check_liquid_posts.rb); optional args after command
+  ./optools list-check        Check ordered lists in all posts or specified Markdown files
   ./optools bundle-content-css Regenerate _sass/_post-content-bundle.scss (tools/bundle-post-content-css.sh)
   ./optools help              Show this help
 
@@ -552,6 +553,10 @@ case "$COMMAND" in
     prefer_rbenv_if_present
     echo "[run] bundle exec ruby tools/check_liquid_posts.rb ${*:2}"
     bundle exec ruby tools/check_liquid_posts.rb "${@:2}"
+    ;;
+  list-check)
+    prefer_rbenv_if_present
+    bundle exec ruby tools/check_post_lists.rb "${@:2}"
     ;;
   bundle-content-css)
     run_cmd bash "${REPO_ROOT}/tools/bundle-post-content-css.sh"

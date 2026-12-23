@@ -73,6 +73,19 @@ ruby tools/convert_highlight_to_fenced.rb _posts/YYYY-MM-DD-文章名.markdown
 
 转换后原文件会被覆盖；建议先提交或备份。若某段在 `{% raw %}` 内被错误地写成 `highlight` + `` ``` `` 混用，脚本可能无法配对，需手工整理（见仓库历史中已修复的样例）。
 
+## check_post_lists.rb
+
+用本站的 Kramdown GFM 解析 Markdown，核对有序列表的源码编号与生成位置。默认扫描全部文章，也支持传入一个或多个文件路径。
+
+```bash
+./optools list-check
+./optools list-check _posts/2026-12-22-k8s-pod-cpu-pinning.markdown
+```
+
+发现编号重置、混用序号或单项列表被代码块隔开时，命令会输出文件名和行号并返回 `1`。检查该行上方的内容，将属于上一步的围栏、代码和说明对齐到上一步的正文首字。单个列表里全用 `1.` 让浏览器自动编号也可以通过。确实需要独立起号时，可以用 Kramdown 的列表属性显式指定起点，如 `{:start="3"}`。
+
+这项检查直接读取 Markdown。涉及 Liquid 生成的列表时，还需构建站点并检查生成的 HTML。
+
 ## check_liquid_posts.rb
 
 对 `_posts` 下每篇文章**去掉 YAML front matter 后的正文**执行 **`Liquid::Template.parse`**，与 Jekyll 在生成页面前的 Liquid 阶段一致，用于提前发现：
