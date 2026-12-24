@@ -5,7 +5,16 @@ icon: fas fa-info-circle
 order: 4
 ---
 
-[English](#en) · [中文](#zh)
+[Knowledge Map](#knowledge-map) · [English](#en) · [中文](#zh)
+
+## Knowledge Map · 博客知识图谱
+{: #knowledge-map }
+
+{% include knowledge-graph.html %}
+
+*支持滚轮缩放、拖拽画布与节点、实时搜索、按领域筛选及点击文章直达；数据随全站文章自动生成（悬停节点可高亮关联网络，右上角支持全屏探索）。*
+
+---
 
 ## English
 {: #en }

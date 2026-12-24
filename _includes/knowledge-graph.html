@@ -1,0 +1,359 @@
+<div class="obs-kg-wrap" data-graph-url="{{ '/assets/js/data/knowledge-graph.json' | relative_url }}">
+  <div class="obs-kg-toolbar">
+    <div class="obs-kg-brand">
+      <svg class="obs-kg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+        <line x1="6" y1="10" x2="14" y2="5" stroke="rgba(203,213,225,0.55)" stroke-width="1.2"/>
+        <line x1="6" y1="10" x2="14" y2="15" stroke="rgba(203,213,225,0.55)" stroke-width="1.2"/>
+        <line x1="14" y1="5" x2="14" y2="15" stroke="rgba(203,213,225,0.3)" stroke-width="1"/>
+        <circle cx="6" cy="10" r="3" fill="#a78bfa"/>
+        <circle cx="14" cy="5" r="2.2" fill="#60a5fa"/>
+        <circle cx="14" cy="15" r="2.2" fill="#2dd4bf"/>
+      </svg>
+      <span class="obs-kg-title">Graph View</span>
+      <span class="obs-kg-stats">Loading…</span>
+    </div>
+
+    <div class="obs-kg-controls">
+      <div class="obs-kg-search-box">
+        <input type="text" class="obs-kg-search" placeholder="搜索文章 / 标签 / 分类…" aria-label="搜索知识图谱节点" autocomplete="off">
+        <span class="obs-kg-search-meta" hidden></span>
+        <button type="button" class="obs-kg-search-clear" aria-label="清空搜索" hidden>&times;</button>
+      </div>
+      <button type="button" class="obs-kg-btn is-active" data-action="toggle-tags" title="切换显示共享标签连线">标签连线: 开</button>
+      <div class="obs-kg-btn-group">
+        <button type="button" class="obs-kg-btn obs-kg-btn-sq" data-action="zoom-in" title="放大" aria-label="放大">+</button>
+        <button type="button" class="obs-kg-btn obs-kg-btn-sq" data-action="zoom-out" title="缩小" aria-label="缩小">&minus;</button>
+        <button type="button" class="obs-kg-btn obs-kg-btn-sq" data-action="reset" title="重置视图" aria-label="重置视图">&#x21BA;</button>
+        <button type="button" class="obs-kg-btn obs-kg-btn-sq" data-action="fullscreen" title="全屏浏览" aria-label="全屏浏览">&#x26F6;</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="obs-kg-stage">
+    <canvas class="obs-kg-canvas" aria-label="Gerry's Blog interactive knowledge graph"></canvas>
+    <div class="obs-kg-tooltip" hidden></div>
+    <div class="obs-kg-footer-hint">滚轮缩放 · 拖拽画布/节点 · 点击文章直达</div>
+  </div>
+
+  <div class="obs-kg-groups-bar">
+    <div class="obs-kg-groups-list"></div>
+  </div>
+
+  <noscript>
+    <p class="obs-kg-noscript">请启用 JavaScript 以浏览交互式博客知识图谱。</p>
+  </noscript>
+</div>
+
+<style>
+  .obs-kg-wrap {
+    position: relative;
+    margin: 1rem 0 1.25rem;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: #14161f;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .obs-kg-wrap.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .obs-kg-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 9px 12px;
+    background: #181b26;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  }
+
+  .obs-kg-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .obs-kg-icon {
+    flex-shrink: 0;
+  }
+
+  .obs-kg-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f8fafc;
+    letter-spacing: 0.01em;
+  }
+
+  .obs-kg-stats {
+    font-size: 11px;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding-left: 4px;
+  }
+
+  .obs-kg-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .obs-kg-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .obs-kg-search {
+    width: 190px;
+    height: 28px;
+    padding: 0 54px 0 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(15, 17, 26, 0.85);
+    color: #f1f5f9;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .obs-kg-search:focus {
+    border-color: #a78bfa;
+  }
+
+  .obs-kg-search::placeholder {
+    color: #64748b;
+  }
+
+  .obs-kg-search-meta {
+    position: absolute;
+    right: 24px;
+    font-size: 10px;
+    color: #a78bfa;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    pointer-events: none;
+  }
+
+  .obs-kg-search-clear {
+    position: absolute;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .obs-kg-search-clear:hover {
+    color: #f8fafc;
+  }
+
+  .obs-kg-btn-group {
+    display: inline-flex;
+    gap: 4px;
+  }
+
+  .obs-kg-btn {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(30, 34, 50, 0.85);
+    color: #cbd5e1;
+    font-size: 11.5px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .obs-kg-btn:hover {
+    background: rgba(51, 58, 84, 0.9);
+    border-color: rgba(167, 139, 250, 0.55);
+    color: #f8fafc;
+  }
+
+  .obs-kg-btn.is-active {
+    border-color: rgba(167, 139, 250, 0.65);
+    background: rgba(167, 139, 250, 0.16);
+    color: #e9d5ff;
+  }
+
+  .obs-kg-btn-sq {
+    width: 28px;
+    padding: 0;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .obs-kg-stage {
+    position: relative;
+    width: 100%;
+    height: 560px;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .obs-kg-wrap.is-fullscreen .obs-kg-stage {
+    flex: 1;
+    height: auto;
+  }
+
+  .obs-kg-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  .obs-kg-tooltip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    max-width: 280px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: rgba(17, 19, 28, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+
+  .obs-kg-tt-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin-bottom: 4px;
+  }
+
+  .obs-kg-tt-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f8fafc;
+    line-height: 1.35;
+  }
+
+  .obs-kg-tt-sub {
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-top: 3px;
+  }
+
+  .obs-kg-tt-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .obs-kg-tt-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+  }
+
+  .obs-kg-tt-hint {
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: #a78bfa;
+  }
+
+  .obs-kg-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .obs-kg-groups-bar {
+    padding: 8px 12px;
+    background: #181b26;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+
+  .obs-kg-groups-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .obs-kg-group-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 17, 26, 0.65);
+    color: #e2e8f0;
+    font-size: 11px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+
+  .obs-kg-group-item:hover {
+    background: rgba(148, 163, 184, 0.14);
+    border-color: rgba(148, 163, 184, 0.35);
+  }
+
+  .obs-kg-group-item.is-active {
+    background: rgba(167, 139, 250, 0.20);
+    border-color: rgba(167, 139, 250, 0.65);
+    color: #ffffff;
+  }
+
+  .obs-kg-group-name {
+    white-space: nowrap;
+  }
+
+  .obs-kg-group-cnt {
+    font-size: 10px;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    flex-shrink: 0;
+  }
+
+  .obs-kg-footer-hint {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    z-index: 5;
+    font-size: 10.5px;
+    color: rgba(148, 163, 184, 0.68);
+    pointer-events: none;
+  }
+
+  @media (max-width: 640px) {
+    .obs-kg-stage { height: 420px; }
+    .obs-kg-search { width: 145px; }
+    .obs-kg-footer-hint { display: none; }
+  }
+</style>
+
+<script src="{{ '/assets/js/knowledge-graph.js' | relative_url }}" defer></script>

@@ -1,0 +1,28 @@
+---
+layout: null
+permalink: /assets/js/data/knowledge-graph.json
+---
+[
+{% for post in site.posts %}
+{% assign link_parts = post.content | split: 'href="/posts/' %}
+{% assign out_links = "" | split: "" %}
+{% for part in link_parts offset: 1 %}
+  {% assign raw_href = part | split: '"' | first %}
+  {% assign clean_href = raw_href | split: '#' | first | split: '?' | first %}
+  {% if clean_href != "" %}
+    {% assign full_href = "/posts/" | append: clean_href %}
+    {% unless out_links contains full_href %}
+      {% assign out_links = out_links | push: full_href %}
+    {% endunless %}
+  {% endif %}
+{% endfor %}
+{
+  "title": {{ post.title | jsonify }},
+  "url": {{ post.url | relative_url | jsonify }},
+  "date": {{ post.date | date: "%Y-%m-%d" | jsonify }},
+  "category": {{ post.categories[0] | default: "Uncategorized" | jsonify }},
+  "tags": {{ post.tags | jsonify }},
+  "links": {{ out_links | jsonify }}
+}{% unless forloop.last %},{% endunless %}
+{% endfor %}
+]
