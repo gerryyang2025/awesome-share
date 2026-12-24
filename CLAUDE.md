@@ -41,6 +41,7 @@ bundle install
 - `_sass/_post-content-bundle.scss` - generated from `assets/css/*.css` incl. `rouge-syntax-tokens.css` (run `./tools/bundle-post-content-css.sh` or `./optools bundle-content-css`)
 - `_includes/metadata-hook.html` - optional head hook (post styles compile via `jekyll-theme-chirpy.scss`, not a separate `<link>`)
 - `_includes/js-selector.html` - Overrides theme; removes unused SimpleJekyllSearch from script bundle (site uses `blog-search.js`)
+- `_includes/knowledge-graph.html` + `assets/js/knowledge-graph.js` + `assets/js/data/knowledge-graph.json` - Interactive Obsidian-style knowledge graph embedded in `_tabs/about.md`. Data JSON auto-generates from `site.posts` (metadata + `/posts/` backlinks) on every Jekyll build; edit `DOMAINS` / `CAT_TO_DOMAIN` in `knowledge-graph.js` only when adjusting top-level domain grouping.
 
 ## Key Configuration
 
