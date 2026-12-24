@@ -2,9 +2,9 @@
 layout: post
 title:  "Buf：现代 Protobuf 工具链实战"
 date:   2026-05-22 10:00:00 +0800
-last_modified_at: 2026-11-17 12:15:21 +0800
+last_modified_at: 2026-12-24 10:43:06 +0800
 description: "介绍 Buf CLI 与 Buf Schema Registry（BSR）的定位、核心命令、代码生成与破坏性变更检测，并与传统 protoc 工作流对照，附可落地的项目示例与最佳实践。"
-categories: Protocol Buffers
+categories: ["Protocol Buffers"]
 tags:
   - Protocol Buffers
   - Buf

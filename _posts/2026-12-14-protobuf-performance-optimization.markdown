@@ -2,9 +2,9 @@
 layout: post
 title: "Protocol Buffers 性能优化实战"
 date:   2026-12-14 16:47:47 +0800
-last_modified_at: 2026-12-17 17:19:59 +0800
+last_modified_at: 2026-12-24 10:43:06 +0800
 description: "系统梳理 Protocol Buffers 的全链路性能优化实践，深入剖析 C++ 底层高速序列化接口 SerializeWithCachedSizesToArray 的源码机制与安全封装，并全面拆解 Go 生态 planetscale/vtprotobuf 提供的无反射代码生成、零拷贝解码与内存池复用方案。"
-categories: Protocol Buffers
+categories: ["Protocol Buffers"]
 tags:
   - Protocol Buffers
   - Performance
