@@ -1,5 +1,5 @@
 ---
-description: 文章书写或更新时的注意事项（Front Matter、数学公式 $$、表述准确、逻辑连贯、有序列表连续编号、代码示例完整、配图用生成图片、撰写规范、Chirpy 用法、Liquid 的 {{ }} 与标签大小写）
+description: 文章书写或更新时的注意事项（Front Matter、含空格的分类名、数学公式 $$、表述准确、逻辑连贯、有序列表连续编号、代码示例完整、配图用生成图片、撰写规范、Chirpy 用法、Liquid 的 {{ }} 与标签大小写）
 globs: _posts/**/*.markdown
 alwaysApply: false
 ---
@@ -18,6 +18,14 @@ alwaysApply: false
 4. 若缺少 `last_modified_at`，**补上**；若已有，每次改内容时**替换**。
 5. **文件名**：`_posts/YYYY-MM-DD-title.markdown`。
 6. 正文有数学符号或公式时设 `math: true`，写法见下文「数学符号与公式」。架构、流程、对比不要用 Mermaid，按下文「配图」生成图片。不要为配图设置 `mermaid: true`。
+
+## 含空格的分类名用单元素数组
+
+本站 Jekyll 会按空白拆分字符串形式的 `categories`。写成 `categories: Protocol Buffers` 或 `categories: "Protocol Buffers"` 都会生成 `Protocol` 和 `Buffers` 两个分类页。**仅加引号无法保留完整分类名。**
+
+- 先对照已有分类的拼写和大小写。单个分类名含空格时，把完整名称放在一个数组元素里，如 `categories: ["Protocol Buffers"]`、`categories: ["Linux Performance"]` 或 `categories: ["VS Code"]`。
+- 单个分类名不含空格时，可以沿用 `categories: Tools`。只有明确需要父子层级时才写两个元素，如 `categories: ["大类", "子类"]`。Chirpy 最多展示两级。
+- 新建或修改文章后运行 `./optools category-check`。变更分类时再构建站点，核对分类总览、文章页的分类链接和归档页的文章列表。例如 `Protocol Buffers` 应指向 `/categories/protocol-buffers/`。
 
 ## 时间戳：用 `date` 取真实本地时间
 
@@ -270,7 +278,7 @@ title:  "文章标题"
 date:   2026-03-21 18:30:00 +0800
 last_modified_at: 2026-05-18 21:35:42 +0800
 description: "可选；SEO、列表、RSS 摘要"
-categories: Tools
+categories: ["Protocol Buffers"]
 tags:
   - 标签
 ---
@@ -287,6 +295,7 @@ tags:
 
 - [ ] `_posts/` 文件已改 → 已运行 `date '+%Y-%m-%d %H:%M:%S %z'` 并更新 `last_modified_at`
 - [ ] `date` 未改（除非用户要求）；`date` / `last_modified_at` 与命令输出一致（含 `+0800`）
+- [ ] 已运行 `./optools category-check`，含空格的分类名保存在同一个数组元素中，父子分类按层级分开
 - [ ] 新文/大改：含原理、用法、示例、最佳实践、注意事项、参考资源
 - [ ] 说明文字主语完整、步骤按顺序展开、指代明确，没有缺对象的压缩句
 - [ ] 已运行 `./optools list-check`，同组步骤在页面上连续编号，代码块、说明、引用和子列表均归属对应步骤

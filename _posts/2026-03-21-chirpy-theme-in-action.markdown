@@ -2,7 +2,7 @@
 layout: post
 title:  "Chirpy 主题使用指南"
 date:   2026-03-21 18:30:00 +0800
-last_modified_at: 2026-05-18 21:32:38 +0800
+last_modified_at: 2026-12-24 10:46:18 +0800
 description: "全面介绍 Jekyll Chirpy 主题的安装、写文章规范、Markdown 与 Kramdown 扩展语法，以及常用配置，是其他文章的参考模版。"
 categories: Tools
 tags:
@@ -57,7 +57,7 @@ title: "文章标题"
 date: 2026-03-21 12:00:00 +0800   # 建议带时区 +/-TTTT，与 _config.yml 的 timezone 配合
 last_modified_at: 2026-03-27 10:00:00 +0800   # 每次修订文章时更新；紧挨 date 之后
 description: "摘要；用于 SEO、列表、Further Reading、RSS；也会显示在标题下方"
-categories: [大类, 子类]            # 最多两个层级；也可单个字符串
+categories: ["Protocol Buffers"]   # 含空格的分类名放在同一个数组元素中
 tags: [标签一, 标签二]            # 数量任意；官方建议标签名小写
 # 可选
 toc: false                        # 关闭本页右侧目录（全站默认见 _config.yml 的 toc）
@@ -76,7 +76,9 @@ image:                            # 顶部预览图；也可简写为 image: /pa
 
 **日期与时区**：除在 `_config.yml` 配置 `timezone` 外，建议在每篇文章的 `date` 里写出时区（如 `+0800`），便于准确记录发布时间。每次修改正文或 Front Matter 后，应更新 `last_modified_at`（写在 `date` 下一行，格式与 `date` 相同）；`date` 保持首次发布时间不变。
 
-**分类与标签**：`categories` 设计上**最多两个元素**（如 `[Animal, Insect]`）；`tags` 可以为空到任意多个。
+Chirpy 最多支持**两级分类**。要把 `Insect` 放在 `Animal` 下面，写成 `categories: ["Animal", "Insect"]`。单个分类名不含空格时，可以简写成 `categories: Tools`。`tags` 可以留空，也可以列出多个标签。
+
+**分类名含空格时，用单元素数组保留完整名称。** 例如，要把文章归入 [Protocol Buffers](/categories/protocol-buffers/)，写成 `categories: ["Protocol Buffers"]`。如果只写 `categories: "Protocol Buffers"`，Jekyll 仍会按空格拆分字符串，页面上就会出现父分类 `Protocol` 和子分类 `Buffers`。在本站仓库根目录运行 `./optools category-check` 可以找出这类写法。
 
 **作者**：默认取自 `_config.yml` 的 `social.name` 与 `social.links` 首项。若要按文章指定作者，可在 `_data/authors.yml` 中定义条目（`name`、`twitter`、`url` 等），再在 Front Matter 里写 `author: <id>` 或 `authors: [id1, id2]`。这样页面可带上 `twitter:creator` 等 meta，利于 Twitter Card 与 SEO。
 

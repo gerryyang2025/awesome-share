@@ -73,6 +73,17 @@ ruby tools/convert_highlight_to_fenced.rb _posts/YYYY-MM-DD-文章名.markdown
 
 转换后原文件会被覆盖；建议先提交或备份。若某段在 `{% raw %}` 内被错误地写成 `highlight` + `` ``` `` 混用，脚本可能无法配对，需手工整理（见仓库历史中已修复的样例）。
 
+## check_post_categories.rb
+
+检查 Front Matter 中的 `categories` 是否会被 Jekyll 按空白拆开。默认检查整个 `_posts/`，也可以指定文件。正文里的 YAML 示例不参与检查。
+
+```bash
+./optools category-check
+./optools category-check _posts/2026-12-14-protobuf-performance-optimization.markdown
+```
+
+如果写成 `categories: "Protocol Buffers"`，命令会报告文件和行号，并返回 `1`。单个分类写成 `categories: ["Protocol Buffers"]`，父子分类写成 `categories: ["大类", "子类"]`。单个无空格的分类仍可写成 `categories: Tools`。
+
 ## check_post_lists.rb
 
 用本站的 Kramdown GFM 解析 Markdown，核对有序列表的源码编号与生成位置。默认扫描全部文章，也支持传入一个或多个文件路径。
