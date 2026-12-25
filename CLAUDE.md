@@ -28,6 +28,13 @@ bundle install
 # ./optools liquid-check --verbose
 # ./optools liquid-check --encoding-report
 # ./optools bundle-content-css   # regenerate _sass/_post-content-bundle.scss
+
+# Project skills in .cursor/skills (see tools/manage_skills.rb)
+# ./optools skill
+# ./optools skill list
+# ./optools skill check
+# ./optools skill update
+# ./optools skill -h
 ```
 
 ## Blog Structure

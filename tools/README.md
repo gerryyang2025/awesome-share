@@ -160,6 +160,27 @@ bundle exec ruby tools/check_liquid_posts.rb --encoding-report
 - Ansible / Helm / Jinja2 示例里若同一行出现多条 `{% … %}`（如 `{% for %}…{% if %}…{% endif %}{% endfor %}`），有时会导致 Liquid 对 `{% raw %}` 块的切分异常；可拆成**多个**连续的 `{% raw %}…{% endraw %}` 代码块，或改为不出现字面量 `{%` 的文字说明。
 - 正文里若需提到 `{%` / `%}`，避免在 `{% raw %}` 外直接写未配对的 `{%`；可用文字描述（如 “brace-percent 标签”）或确保整段包在成对的 `raw` 内且内部不再出现会提前结束 raw 的片段。
 
+## manage_skills.rb
+
+查询、检查并更新当前工程安装在 **`.cursor/skills/`** 下的 Agent Skills。远程技能的上游仓库、路径和保留文件写在 **`.cursor/skills-sources.json`**。本仓库自写的技能（如 `jekyll-linux-serve`）标记为 `local`，`update` 会跳过。
+
+```bash
+./optools skill
+./optools skill -h
+./optools skill list
+./optools skill check
+./optools skill check diagram-design
+./optools skill update --dry-run
+./optools skill update
+./optools skill update diagram-design visual-explainer
+```
+
+`./optools skill` 和 `./optools skill -h` 显示子命令用法。查看已安装 skill 用 `./optools skill list`。
+
+`check` 会拉取上游并比较内容哈希。发现过期、缺失或拉取失败时返回 `1`。`update` 默认跳过工作区里已有未提交改动的技能目录；确认要覆盖时加 `--force`。更新只改技能文件，不会自动提交。`beautiful-html-templates` 会保留本仓库自己的 `SKILL.md`。
+
+新增远程技能时，把目录放到 `.cursor/skills/<name>/`，并在 `.cursor/skills-sources.json` 里补上来源。
+
 ## 注意事项（文章写作）
 
 - **`_posts` 正文中不要使用 emoji 符号**（含标题、列表、代码块注释、提示块等）。统一用纯文字与标点表达语气或强调，避免字体回退不一致、无障碍与复制粘贴异常、以及部分终端或 RSS 阅读器显示问题。

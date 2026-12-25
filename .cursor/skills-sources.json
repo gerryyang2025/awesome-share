@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "install_dir": ".cursor/skills",
+  "skills": {
+    "archify": {
+      "kind": "git",
+      "repo": "https://github.com/tt-a1i/archify.git",
+      "path": "archify",
+      "ref": "main"
+    },
+    "archify-pr": {
+      "kind": "git",
+      "repo": "https://github.com/tt-a1i/archify.git",
+      "path": "archify-pr",
+      "ref": "main"
+    },
+    "beautiful-html-templates": {
+      "kind": "git",
+      "repo": "https://github.com/zarazhangrui/beautiful-html-templates.git",
+      "path": ".",
+      "ref": "main",
+      "include": ["LICENSE", "index.json", "runtime", "scripts", "templates"],
+      "keep": ["SKILL.md"]
+    },
+    "diagram-design": {
+      "kind": "git",
+      "repo": "https://github.com/cathrynlavery/diagram-design.git",
+      "path": "skills/diagram-design",
+      "ref": "main",
+      "extras": [{ "from": "LICENSE", "to": "LICENSE" }]
+    },
+    "jekyll-linux-serve": {
+      "kind": "local"
+    },
+    "visual-explainer": {
+      "kind": "git",
+      "repo": "https://github.com/nicobailon/visual-explainer.git",
+      "path": "plugins/visual-explainer",
+      "ref": "main",
+      "extras": [{ "from": "LICENSE", "to": "LICENSE" }]
+    }
+  }
+}

@@ -13,43 +13,89 @@ COMMAND="${1:-}"
 APP_NAME="${APP_NAME:-jekyll}"
 REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
 
-usage() {
-  cat <<'EOF'
-Usage:
-  ./optools start         Start Jekyll in background
-  ./optools stop          Stop running Jekyll processes
-  ./optools restart       Stop then start
-  ./optools status        Show whether Jekyll is running
-  ./optools check         Check Ruby/Bundler/Gems readiness (no start)
-  ./optools ruby-check    Print Ruby/Bundler paths and versions only (diagnostics)
-  ./optools ruby-upgrade  Install/upgrade Ruby via rbenv on Ubuntu, then bundler + bundle install
-  ./optools shell-init    Append rbenv lines to ~/.bashrc (idempotent) so plain ruby/bundle use rbenv
-  ./optools run -- CMD    Run CMD with rbenv on PATH (e.g. bundle exec …) without fixing ~/.bashrc
-  ./optools liquid-check      Liquid-parse all _posts (tools/check_liquid_posts.rb); optional args after command
-  ./optools list-check        Check ordered lists in all posts or specified Markdown files
-  ./optools category-check    Check for category names split by whitespace in post front matter
-  ./optools bundle-content-css Regenerate _sass/_post-content-bundle.scss (tools/bundle-post-content-css.sh)
-  ./optools help              Show this help
+usage_color_enabled() {
+  [ -t 1 ] || return 1
+  [ -z "${NO_COLOR:-}" ] || return 1
+  [ "${TERM:-}" != "dumb" ] || return 1
+  return 0
+}
 
-Env:
-  LOG_FILE=run.log              Output log file
-  PID_FILE=.jekyll.pid          PID file for the background process
-  MIN_RUBY_VERSION=3.1.0        Minimum Ruby version
-  AUTO_FIX=1                    Auto-fix Ruby via rbenv (Ubuntu) when too old (start/check)
-  RBENV_RUBY_VERSION=3.2.3      Ruby version to install via rbenv / ruby-upgrade
-  DEBUG=0                       Set to 1 to add jekyll --trace (for debugging Liquid/build errors)
-  JEKYLL_HOST=                  Override _config.yml host (default there is 0.0.0.0)
-EOF
-  echo ""
-  echo "Note: check / ruby-check / start load rbenv inside the script only. Your interactive shell"
-  echo "still uses system ruby until:  ./optools shell-init && source ~/.bashrc"
-  echo "Or:  ./optools liquid-check   (same checker; supports --verbose, --encoding-report)"
-  echo ""
-  echo "For Jekyll/Liquid errors, run with trace:  DEBUG=1 ./optools start"
-  echo "Then check run.log or:  tail -f run.log"
-  echo ""
-  echo "If 'bundle' fails with GemNotFoundException for bundler:  ./optools ruby-upgrade"
-  echo "  (or: gem install bundler && bundle install)  using the same Ruby as: which ruby"
+usage() {
+  local reset="" bold="" dim=""
+  local c_site="" c_env="" c_check="" c_asset="" c_skill="" c_help="" c_note=""
+
+  if usage_color_enabled; then
+    reset=$'\033[0m'
+    bold=$'\033[1m'
+    dim=$'\033[2m'
+    c_site=$'\033[32m'
+    c_env=$'\033[33m'
+    c_check=$'\033[36m'
+    c_asset=$'\033[35m'
+    c_skill=$'\033[34m'
+    c_help=$'\033[1m'
+    c_note=$'\033[90m'
+  fi
+
+  usage_section() {
+    printf '\n%s%s%s\n' "${bold}$2" "$1" "$reset"
+  }
+
+  usage_item() {
+    printf '  %s%-32s%s  %s\n' "$3" "$1" "$reset" "$2"
+  }
+
+  printf '%sUsage:%s  ./optools <command> [args]\n' "$bold" "$reset"
+
+  usage_section "Site" "$c_site"
+  usage_item "./optools start" "Start Jekyll in background" "$c_site"
+  usage_item "./optools stop" "Stop running Jekyll processes" "$c_site"
+  usage_item "./optools restart" "Stop then start" "$c_site"
+  usage_item "./optools status" "Show whether Jekyll is running" "$c_site"
+
+  usage_section "Environment" "$c_env"
+  usage_item "./optools check" "Check Ruby/Bundler/Gems readiness (no start)" "$c_env"
+  usage_item "./optools ruby-check" "Print Ruby/Bundler paths and versions only" "$c_env"
+  usage_item "./optools ruby-upgrade" "Install/upgrade Ruby via rbenv on Ubuntu, then bundler + bundle install" "$c_env"
+  usage_item "./optools shell-init" "Append rbenv lines to ~/.bashrc so plain ruby/bundle use rbenv" "$c_env"
+  usage_item "./optools run -- CMD" "Run CMD with rbenv on PATH (e.g. bundle exec …)" "$c_env"
+
+  usage_section "Content checks" "$c_check"
+  usage_item "./optools liquid-check" "Liquid-parse all _posts; supports --verbose, --encoding-report" "$c_check"
+  usage_item "./optools list-check" "Check ordered lists in all posts or specified Markdown files" "$c_check"
+  usage_item "./optools category-check" "Check category names split by whitespace in post front matter" "$c_check"
+
+  usage_section "Assets" "$c_asset"
+  usage_item "./optools bundle-content-css" "Regenerate _sass/_post-content-bundle.scss" "$c_asset"
+
+  usage_section "Skills" "$c_skill"
+  usage_item "./optools skill" "Show skill subcommand help" "$c_skill"
+  usage_item "./optools skill list" "List project skills in .cursor/skills" "$c_skill"
+  usage_item "./optools skill check" "Compare installed skills with recorded upstream sources" "$c_skill"
+  usage_item "./optools skill update" "Update outdated project skills from recorded sources" "$c_skill"
+  usage_item "./optools skill -h" "Show skill subcommand help" "$c_skill"
+
+  usage_section "Help" "$c_help"
+  usage_item "./optools help" "Show this help" "$c_help"
+
+  usage_section "Env" "$c_env"
+  usage_item "LOG_FILE=run.log" "Output log file" "$c_env"
+  usage_item "PID_FILE=.jekyll.pid" "PID file for the background process" "$c_env"
+  usage_item "MIN_RUBY_VERSION=3.1.0" "Minimum Ruby version" "$c_env"
+  usage_item "AUTO_FIX=1" "Auto-fix Ruby via rbenv (Ubuntu) when too old (start/check)" "$c_env"
+  usage_item "RBENV_RUBY_VERSION=3.2.3" "Ruby version to install via rbenv / ruby-upgrade" "$c_env"
+  usage_item "DEBUG=0" "Set to 1 to add jekyll --trace (for debugging Liquid/build errors)" "$c_env"
+  usage_item "JEKYLL_HOST=" "Override _config.yml host (default there is 0.0.0.0)" "$c_env"
+
+  usage_section "Notes" "$c_note"
+  printf '  %scheck / ruby-check / start load rbenv inside the script only.%s\n' "$dim" "$reset"
+  printf '  %sYour interactive shell still uses system ruby until:%s\n' "$dim" "$reset"
+  printf '    ./optools shell-init && source ~/.bashrc\n'
+  printf '  %sFor Jekyll/Liquid errors:%s  DEBUG=1 ./optools start\n' "$dim" "$reset"
+  printf '  %sThen check run.log or:%s  tail -f run.log\n' "$dim" "$reset"
+  printf '  %sIf bundle fails with GemNotFoundException for bundler:%s\n' "$dim" "$reset"
+  printf '    ./optools ruby-upgrade\n'
+  printf '    %s(or: gem install bundler && bundle install) using the same Ruby as: which ruby%s\n' "$dim" "$reset"
 }
 
 run_cmd() {
@@ -565,6 +611,10 @@ case "$COMMAND" in
     ;;
   bundle-content-css)
     run_cmd bash "${REPO_ROOT}/tools/bundle-post-content-css.sh"
+    ;;
+  skill|skills)
+    prefer_rbenv_if_present
+    ruby "${REPO_ROOT}/tools/manage_skills.rb" "${@:2}"
     ;;
   -h|--help|help)
     usage

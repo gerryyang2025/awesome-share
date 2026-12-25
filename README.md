@@ -276,6 +276,11 @@ Use the **optools** script for environment checks, start/stop, and status:
 ./optools shell-init   # append rbenv to ~/.bashrc if missing (then: source ~/.bashrc)
 ./optools liquid-check       # Liquid syntax check for all _posts (see tools/check_liquid_posts.rb)
 ./optools bundle-content-css # regenerate _sass/_post-content-bundle.scss (see tools/bundle-post-content-css.sh)
+./optools skill              # show skill subcommand help
+./optools skill list         # list project skills in .cursor/skills (see tools/manage_skills.rb)
+./optools skill check        # compare installed skills with recorded upstream sources
+./optools skill update       # update outdated project skills from recorded sources
+./optools skill -h           # show skill subcommand help
 ./optools run -- CMD         # run CMD with rbenv first (alternative to liquid-check / manual bundle exec)
 ./optools help         # show help
 ```
