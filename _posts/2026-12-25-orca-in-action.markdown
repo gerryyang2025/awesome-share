@@ -2,7 +2,7 @@
 layout: post
 title:  "Orca 实战指南：多智能体编程时代的统一编排、信息互通与管理实践"
 date:   2026-12-25 14:37:33 +0800
-last_modified_at: 2026-12-25 14:37:33 +0800
+last_modified_at: 2026-12-25 16:05:41 +0800
 description: "同时使用 Codex、Claude Code、Grok Build 等多个 Agent Coding 产品时，如何解决多端割裂、上下文孤岛与分支冲突？本文深入解析开源智能体开发环境 Orca 的分层架构、产品优势、跨 Agent 信息互通机制、实战配置、最佳实践与安全注意事项。"
 categories: AI
 tags:
@@ -103,6 +103,9 @@ Orca 预置支持包括 Claude Code、Codex、Grok、Gemini CLI、Cursor CLI、G
 - **原生终端（TUI）**：底层基于 xterm.js 针对 Agent 场景深度增强，首次启动可导入 Ghostty 的配色、字体与光标设置，并默认开启 OSC 52 剪贴板写入（SSH 远程和 Grok / tmux / Neovim 复制不受阻）。
 - **双向流转**：在右键菜单或 Agent Session History 中，可以通过 `Continue in terminal` / `Continue in chat` 将结构化会话和终端会话互相延续；对于终端承载型聊天（如 SSH / WSL 场景），还可以用快捷键（macOS 默认 `Cmd+Shift+J`）在对话视图和原始终端之间切换。
 
+![Orca 桌面客户端主界面：工作区、新建标签页智能体菜单、Codex Chat 对话与底部多厂商用量状态栏](/assets/images/202612/orca-client-workspace-chat.png){: width="760" }
+*图：Orca 桌面客户端主界面，可在同一工作区内并排切换多家智能体会话、调起终端与 iOS 模拟器，并在左下角实时观察各厂商额度。*
+
 ## 统一的用量监控、多账号热切换与限额自动续跑
 
 同时维护多家订阅时，最容易打断节奏的是「写到一半撞上限额」。Orca 的状态栏内置了跨厂商用量面板（Usage Roster），统一读取并展示 Claude Code、Codex、Grok、Gemini、Antigravity、Cursor、OpenCode、Copilot、DeepSeek、GLM Coding Plan 等服务的已用比例、5 小时/日/周窗口重置倒计时与信用余额，用量超过 80% 自动给出预警提示。
@@ -148,7 +151,12 @@ yay -S stably-orca-bin
 > Linux 平台使用 `.deb`、`.rpm` 或 AppImage 安装后，CLI 命令名称为 `orca-ide` 而非 `orca`，这是为了避免与 GNOME Orca 屏幕阅读器占用的 `/usr/bin/orca`{: .filepath } 发生命名冲突。在 macOS 与 Windows 上命令为 `orca`。
 {: .prompt-warning }
 
-首次启动 Orca 时，应用会自动检测并提示导入本机已有的 `~/.claude`{: .filepath }、`~/.codex`{: .filepath } 与 Ghostty 终端配置。同时确保你打算编排的底层 Agent CLI 已在本机安装并完成登录，例如：
+首次启动 Orca 时，应用会自动检测本机已安装的智能体 CLI，提示导入 `~/.claude`{: .filepath }、`~/.codex`{: .filepath } 与 Ghostty 终端配置，并引导选择默认智能体与权限策略（注意底部默认开启的 Yolo 模式开关，建议按后文「注意事项」结合项目信任边界审慎调整）。
+
+![Orca 首次启动向导：自动检测已安装智能体、展示生态列表并提供 Yolo 模式全局开关](/assets/images/202612/orca-client-onboarding-agents.png){: width="760" }
+*图：Orca 首次启动向导会自动扫描本机已安装的智能体，列出可接入生态，并在底部给出全局权限模式开关。*
+
+同时确保你打算编排的底层 Agent CLI 已在本机安装并完成登录，例如：
 
 ```bash
 # 检查底层各家 Agent CLI 是否就绪（按需安装自己订阅的产品）
