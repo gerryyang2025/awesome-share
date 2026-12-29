@@ -2,7 +2,7 @@
 layout: post
 title:  "基于 Magpie 的 AI 编程账号池搭建方案：多订阅聚合、智能路由与团队配额治理"
 date:   2026-12-28 16:42:47 +0800
-last_modified_at: 2026-12-29 14:11:31 +0800
+last_modified_at: 2026-12-29 14:21:36 +0800
 description: "横向对比 Magpie、CLIProxyAPI、Sub2API、OmniRoute、New API、LiteLLM、Bifrost 等主流 AI 账号池与网关方案，系统讲解基于 yetone/magpie 的多订阅聚合、智能路由、缓存粘性、配额治理、按需会话采集，并附 10 人混合开发环境全员互助池完整落地脚本包。"
 categories: AI
 tags:
@@ -1005,14 +1005,17 @@ service:
    ```
    {: file="/etc/systemd/system/magpie.service" }
 
-   启动并验证两个端口正常监听：
+   启动并验证两个端口正常监听，同时从日志查看首次生成的 Web 管理台口令（也可在 `/etc/magpie/gateway.env` 中预先写入 `MAGPIE_WEB_KEY=<固定强口令>`）：
 
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now magpie
    sudo systemctl status magpie --no-pager
    ss -tlnp | grep -E '18317|18318'
+   sudo journalctl -u magpie -n 30 --no-pager
    ```
+
+   此时在办公桌面 macOS 浏览器直接打开 `http://10.0.0.10:18318`，能够进入 Web 管理台即说明中心 Hub 与办公桌面到 Devnet 的直连网络均已通畅。
 
    **可选：启用按人 / 按会话按需正文采集（本机回环 OTel Collector）**。当团队需要采集指定成员或指定会话的正文时，在中心 Hub 同机安装 `otelcol-contrib`，写入 `/etc/otelcol-contrib/config.yaml` 并把 `/etc/magpie/gateway.env` 中的 `MAGPIE_OTEL_ENABLED` 改为 `true` 重载即可。Collector 仅监听 `127.0.0.1:4318`，只有 `magpie.gateway_key.name` 以 `-collect` 结尾的请求会保留正文，其余请求在出本机前自动擦除正文字段：
 
@@ -1150,6 +1153,8 @@ service:
    '
    ```
 
+   **单台 Worker 正反验收**：在中心 Hub 上用刚生成的 `<WORKER_01_HUB_KEY>` 调用 `curl -sS -H "Authorization: Bearer <WORKER_01_HUB_KEY>" http://10.0.0.101:18317/v1/models | head -c 400`，确认响应中仅包含 `codex/*`；同时从非 Hub 机器访问同一地址应被白名单拒绝，确认无误后再继续部署其余 9 台 Worker。
+
 #### 阶段三：在中心 Hub 纳管节点、建路由组 & 挂按量兜底
 
 收集完 10 台 Worker 的 `hub-main.key` 后，在中心 Hub 上统一通过 `/usr/local/sbin/magpie-admin` 注册节点、隐藏单节点模型名、建立 `routing=pace` + `stays=session` 聚合路由组，并追加团队公共按量 API 作为全池 70% 水位触线时的自动兜底：
@@ -1165,19 +1170,23 @@ sudo /usr/local/sbin/magpie-admin provider add remote-magpie "<WORKER_02_HUB_KEY
 sudo /usr/local/sbin/magpie-admin provider listed worker-02 no
 
 # 2. 构建中心聚合路由组：pace 错峰均衡 + session 会话缓存粘性
-for i in $(seq -w 1 10); do
-  sudo /usr/local/sbin/magpie-admin group set gpt-5.4 \
-    "models+=worker-${i}/codex/gpt-5.4" routing=pace stays=session
+#    首次创建自定义路由组时先 group add，再循环 group set 追加其余节点（若同名内置组已存在可直接 group set）
+sudo /usr/local/sbin/magpie-admin group add "Team Codex" \
+  models=worker-01/codex/gpt-5.4 routing=pace stays=session
+for i in $(seq -w 2 10); do
+  sudo /usr/local/sbin/magpie-admin group set team-codex \
+    "models+=worker-${i}/codex/gpt-5.4"
 done
 
 # 3. 挂载团队公共按量 API（OpenRouter / GLM / DeepSeek）作为自动兜底
 sudo /usr/local/sbin/magpie-admin provider add openrouter "<TEAM_OPENROUTER_KEY>" id=fallback-or
 sudo /usr/local/sbin/magpie-admin provider listed fallback-or no
-sudo /usr/local/sbin/magpie-admin group set gpt-5.4 \
+sudo /usr/local/sbin/magpie-admin group set team-codex \
   "fallbacks+=fallback-or/openai/gpt-5.4"
 
 # 4. 打开 Web 管理台（http://10.0.0.10:18318）启用 Privacy Masking 并验证全池健康
 sudo /usr/local/sbin/magpie-admin provider list
+sudo /usr/local/sbin/magpie-admin group team-codex
 ```
 
 #### 阶段四：为 10 位成员批量签发实名 Key 并 30 秒接入
@@ -1188,6 +1197,8 @@ sudo /usr/local/sbin/magpie-admin provider list
 
    - **管理员按人开关**：在 Hub Web 管理台（`http://10.0.0.10:18318`）或 Admin API `POST /v1/magpie/admin/gateway-keys/rename-key` 将成员 Key 改名为 `alice-collect` 即刻开始采集正文，改回 `alice` 即刻停止，成员无需更换本地密钥；
    - **成员按单次会话自助开关**：额外签发 `alice-collect`（`issue-team-keys.sh --with-collect`），成员平时用 `codex-magpie`（不上报正文），需要沉淀标杆案例时切 `codex-share`（上报该次会话）。
+
+   **全链路冒烟验收**：签发完成后，取一把成员实名 Key（如 `alice`）参照 [3.5 节通用冒烟验收清单](#35-部署完成后的-10-分钟通用冒烟验收清单) 对 `http://10.0.0.10:18317` 执行 `/v1/models` 与 `/v1/chat/completions`（模型填 `group/team-codex`）双测，确认返回列表中只暴露中心路由组而不含单台 `worker-01..10`，且 Web 管理台 **Usage → Requests** 中正确记录了归因到 `alice` 的下游命中节点。
 
 2. **10 位成员在各自 CVM 与 macOS 笔记本上 30 秒并存接入（不影响原有配置）**
 
