@@ -2,8 +2,8 @@
 layout: post
 title:  "基于 Magpie 的 AI 编程账号池搭建方案：多订阅聚合、智能路由与团队配额治理"
 date:   2026-12-28 16:42:47 +0800
-last_modified_at: 2026-12-29 13:36:08 +0800
-description: "横向对比 Magpie、CLIProxyAPI、Sub2API、OmniRoute、New API、LiteLLM、Bifrost 等业界主流 AI 账号池与网关方案，并基于 yetone/magpie 系统讲解多订阅聚合、协议翻译、Prompt Cache 粘性、Docker / systemd 部署、Gateway Key 团队配额治理与 Orca 协同落地。"
+last_modified_at: 2026-12-29 14:11:31 +0800
+description: "横向对比 Magpie、CLIProxyAPI、Sub2API、OmniRoute、New API、LiteLLM、Bifrost 等主流 AI 账号池与网关方案，系统讲解基于 yetone/magpie 的多订阅聚合、智能路由、缓存粘性、配额治理、按需会话采集，并附 10 人混合开发环境全员互助池完整落地脚本包。"
 categories: AI
 tags:
   - Magpie
@@ -24,7 +24,12 @@ tags:
 3. **团队共用缺乏治理边界**：如果直接把上游账号登录态或主 API Key 发给团队成员，既无法统计每个人的真实消耗、无法防止单人写死循环刷爆整池周额度，离职或密钥泄露时更是牵一发而动全身。
 4. **盲目轮询破坏 Prompt Cache**：普通反向代理式轮询每轮请求都换一个上游账号，直接把长上下文编码会话的 Prompt Cache 命中率打回 0%，反而让额度消耗速度翻倍。
 
-本文参考开源项目 [yetone/magpie](https://github.com/yetone/magpie)（MIT 协议，单 Go 二进制跨平台网关），给出一套从**架构设计、Docker/systemd 部署、多源账号纳管、智能路由与缓存粘性、团队按人限额治理，到客户端接入与安全加固**的完整账号池搭建方案。
+本文参考开源项目 [yetone/magpie](https://github.com/yetone/magpie)（MIT 协议，单 Go 二进制跨平台网关），按**四条渐进主线**给出一套从选型到团队生产的完整方案：
+
+- **选型与架构（第一至二章）**：横向对比 11 款主流开源号池/网关方案、剖析 2–50 人规模边界与总体架构；
+- **底座部署与核心治理（第三至七章）**：覆盖单机 Docker / `systemd` 与分布式 Hub-and-Spoke 三种部署路径、多源凭证纳管、6 步选号与 Prompt Cache 粘性、团队 Gateway Key 配额治理及客户端零密文接入；
+- **会话观测与安全合规（第八至九章）**：讲解原生账本与 OTLP 会话落盘、Privacy Masking 脱敏、`moejs` 中间件及合规红线；
+- **团队生产落地蓝本（第十章）**：汇总一套可直接执行的 **10 人混合开发环境（macOS 办公桌面 + Devnet Linux CVM）全员互助池与按需会话采集**四阶段加固部署方案及一键安装脚本包。
 
 > 本文所述命令与配置均以 `yetone/magpie` 官方架构与 `docs/reference.md` 为准。在多用户共享场景下，请务必区分**企业 API Key / 团队授权套餐**与**个人消费者订阅**的服务条款边界（详见文末[合规与运维红线](#93-合规与运维红线)）。
 {: .prompt-warning }
@@ -112,8 +117,8 @@ tags:
 
 一套面向团队落地的 Magpie 账号池可分为三层：**调用方与客户端层**、**Magpie 统一网关控制面**与**上游多源凭证池**。
 
-![Magpie 多订阅账号池与协议转换网关架构](/assets/images/202612/magpie-pool-architecture.png)
-_基于 Magpie 的多订阅账号池与多协议转换网关总体架构_
+![Magpie 多订阅账号池与协议转换网关架构](/assets/images/202612/magpie-pool-architecture.png){: width="760" }
+*图：基于 Magpie 的多订阅账号池与多协议转换网关总体架构。*
 
 从端口与组件职责来看，服务端只需要暴露极简界面：
 
@@ -240,20 +245,74 @@ docker compose logs --tail=50 magpie
 
 ---
 
-### 3.3 10 分钟从 0 到 1 跑通清单（实操验通）
+### 3.3 方案 B：Linux `systemd` 裸机常驻部署
 
-容器显示 `healthy` 后，按下面 **5 个步骤** 依次执行，10 分钟内即可完成首条请求的端到端验收。
-
-#### 步骤 1：通过 SSH 隧道安全打开首次配置页
-
-在还没配好公网 HTTPS 反代前，直接从自己电脑拉一条 SSH 隧道连上服务器的 `3430` 端口：
+如果服务器不跑 Docker，或你希望直接复用宿主机已登录的 `claude` / `codex` 本地 CLI 与 Node/nvm 环境，直接用官方守护进程安装器即可（支持 Linux `systemd` 用户单元与 macOS `LaunchAgent`）：
 
 ```bash
-# 在你的本机终端执行
+# 1. 安装 Magpie 二进制（Linux / macOS）
+curl -fsSL https://usemagpie.ai/install.sh | sh
+
+# 2. 按需设置监听地址与对外访问域名（daemon install 会自动捕获当前 Shell 的 MAGPIE_* 与 PATH）
+export MAGPIE_ADDR="0.0.0.0:3425"
+export MAGPIE_PUBLIC_URL="https://ai-gateway.example.com"
+
+# 3. 写入并启动用户级 systemd 服务（--web 表示同一进程同时提供 :3430 控制台）
+magpie daemon install --web
+
+# 4. 开启 linger，保证退出 SSH 后服务随系统开机自启且不中断
+sudo loginctl enable-linger "$USER"
+
+# 5. 查看运行状态、PID、管理台链接（含自动生成的 MAGPIE_WEB_KEY）与日志
+magpie daemon status
+journalctl --user -u magpie -f
+```
+
+> 后续如果你修改了代理环境变量、`PATH` 或升级了二进制，重新执行一次 `magpie daemon install --web` 或 `magpie daemon restart` 即可生效。
+{: .prompt-info }
+
+---
+
+### 3.4 方案 C（团队进阶）：Hub-and-Spoke 分布式零迁移级联架构
+
+前面两种方案都是**单机集中托管凭证**：把所有订阅账号统一导入一台中心服务器。但在真实团队共建账号池时，往往会遇到三个非常现实的阻力：
+
+1. **号主怕被踢下线**：把 ChatGPT / Codex 订阅导入中心机后，中心机刷新 Refresh Token 会导致号主原开发机登录态失效；
+2. **集中出网风控高**：十几个订阅号挤在同一台中心机 IP 出网，还得额外买和维护独立出口代理池；
+3. **号主怕额度被刷光**：同事愿意把 `$200` 档位订阅的闲置周配额拿出来共享，但最担心自己急用时发现公共池已经把额度吃成 0%。
+
+利用 Magpie 原生的 **`remote-magpie` 级联能力**，可以演化出 **Hub-and-Spoke 分布式零迁移集群架构**：**凭证根本不离开号主自己的开发机，中心网关只做纯汇聚路由与实名账本。**
+
+![Hub-and-Spoke 分布式零迁移级联架构（凭证不出号主本机）](/assets/images/202612/magpie-hub-spoke-topology.png){: width="760" }
+*图：Hub-and-Spoke 分布式零迁移级联拓扑。上游凭证保留在号主开发机 Worker 本地，中心 Hub 零凭证做统一汇聚与实名计费。*
+
+这套拓扑的核心分工只有两层：
+
+- **Worker 节点（号主常在线开发机）**：以号主本人的 Linux 用户运行纯网关模式（不开 Web UI），原地读取本机 `CODEX_HOME` / Claude 凭证并沿用原机出口 IP，白名单严格只放行中心 Hub。只向中心 Hub 签发一把最小权限上联 Key，一次性打满 **6 层硬护栏**：锁定模型前缀（`models 'codex/*'`）、禁用号主本机 MCP（`mcp none`）、放行配额查询（`quotas on`）、限制并发与活跃会话（`sessions 10` / `concurrency 10`），并设置 **`--stop-at 70`** 永远为号主保底 30% 自留额度。
+- **纯中心 Hub（无凭证路由与管理台）**：设置 `MAGPIE_NO_ACCOUNTS=1` 忽略任何本地登录态，以独立低权限用户 `magpie` 配合 `ProtectSystem=strict`、`ProtectHome=yes`、`CapabilityBoundingSet=` 运行。通过 `remote-magpie` 注册各台 Worker 后，用 `provider listed <id> no` 隐藏单节点模型，强制团队成员全部走中心聚合路由组（推荐 **`routing=pace` + `stays=session`**），并在路由组末尾追加一层按量 API 作为全池触达 70% 水位时的兜底。
+
+> **架构权衡与完整生产脚本**：Hub-and-Spoke 模式下，任意 Worker 宕机都会自动无缝摘除；中心 Hub 因不持有任何上游 OAuth 凭证而状态极轻，定期备份 Hub 配置目录即可分钟级冷备重建。如果你打算直接按这套分布式架构落地团队环境，可直接跳转至[第十章：10 人混合开发环境全员互助池与按需会话采集](#十实战落地方案10-人混合开发环境全员互助池与按需会话采集)，那里给出了加固 `systemd`、统一运维命令 `magpie-admin` 及完整三件套一键安装脚本。
+{: .prompt-tip }
+
+---
+
+### 3.5 部署完成后的 10 分钟通用冒烟验收清单
+
+无论你选择了**方案 A（Docker）**、**方案 B（`systemd` 单机）**还是**方案 C（Hub-and-Spoke 中心 Hub）**，底座服务显示健康后，按下面 **5 个步骤** 依次执行，10 分钟内即可完成首条请求的端到端验收。
+
+> **命令前缀与端口约定**：下面示例以方案 A（Docker 容器名 `magpie`，API 端口 `3425`，Web 端口 `3430`）为例；若使用方案 B 裸机部署，去掉 `docker exec -it magpie /` 直接执行 `magpie ...`；若使用方案 C / 第十章的加固中心 Hub，将命令替换为 `sudo magpie-admin ...`、端口对应 `:18317` / `:18318` 即可。
+{: .prompt-info }
+
+#### 步骤 1：安全打开首次配置页
+
+在还没配好 HTTPS 反代或处于隔离网段时，先从本机拉一条 SSH 隧道连上服务器的 Web 管理台端口（若办公网与内网已直通，可直接用内网 IP 访问）：
+
+```bash
+# 在你的本机终端执行（方案 C / 第十章对应端口为 18318）
 ssh -L 3430:127.0.0.1:3430 user@your-server-ip
 ```
 
-然后在浏览器访问（把 `<MAGPIE_WEB_KEY>` 换成 `.env` 里的口令；固定口令后浏览器免登有效期长达 400 天）：
+然后在浏览器访问（把 `<MAGPIE_WEB_KEY>` 换成 `.env` 中的口令；固定口令后浏览器免登有效期长达 400 天）：
 
 ```text
 http://127.0.0.1:3430/?k=<MAGPIE_WEB_KEY>
@@ -261,7 +320,7 @@ http://127.0.0.1:3430/?k=<MAGPIE_WEB_KEY>
 
 #### 步骤 2：往池子里加入首批上游凭证
 
-你可以直接在 Web UI 的 **Providers / Accounts** 页面操作，也可以直接用 `docker exec` 命令行完成（任选其一，推荐至少加 **1 个订阅账号 + 1 个按量 API Key** 验证容错）：
+你可以直接在 Web UI 的 **Providers / Accounts** 页面操作，也可以用命令行完成（推荐至少加 **1 个订阅账号或 Worker 节点 + 1 个按量 API Key** 验证容错）：
 
 ```bash
 # 添加一个按量/套餐 API Key（示例：DeepSeek 或 OpenRouter）
@@ -290,17 +349,16 @@ docker exec -it magpie /magpie group add "Daily Coding" \
 docker exec -it magpie /magpie gateway-key add "Smoke Test"
 
 # （可选）顺手为它设一条每周 $10 的测试预算护栏
-docker exec -it magpie /magpie gateway-key limits set <key-id> \
-  --period week --amount 10 --reset-day mon --zone Asia/Shanghai
+docker exec -it magpie /magpie gateway-key limit <key-id> week --cost 10
 ```
 
 #### 步骤 5：用 `curl` 做端到端冒烟验证
 
-在服务器或已打通网络的客户端执行以下两条命令，确认**模型列表拉取**与**流式推理**双双通过：
+在服务器或已打通网络的客户端执行以下两条命令，确认**模型列表拉取**与**推理转发**双双通过：
 
 ```bash
 export TEST_KEY="sk-magpie-刚刚生成的密钥"
-export GATEWAY="http://127.0.0.1:3425"   # 配好反代后换成 https://ai-gateway.example.com
+export GATEWAY="http://127.0.0.1:3425"   # 方案 C 换成 http://<HUB_IP>:18317
 
 # 1) 验证鉴权与模型目录（应返回包含 group/daily-coding 的 JSON 列表）
 curl -sS "$GATEWAY/v1/models" \
@@ -317,105 +375,6 @@ curl -sS "$GATEWAY/v1/chat/completions" \
 ```
 
 两条命令都返回 `200 OK`，同时在 Web UI 的 **Usage → Requests** 里能看到归因到 `Smoke Test` 的调用记录，说明整套账号池底座已经 100% 跑通！
-
----
-
-### 3.4 方案 B：Linux `systemd` 裸机常驻部署
-
-如果服务器不跑 Docker，或你希望直接复用宿主机已登录的 `claude` / `codex` 本地 CLI 与 Node/nvm 环境，直接用官方守护进程安装器即可（支持 Linux `systemd` 用户单元与 macOS `LaunchAgent`）：
-
-```bash
-# 1. 安装 Magpie 二进制（Linux / macOS）
-curl -fsSL https://usemagpie.ai/install.sh | sh
-
-# 2. 按需设置监听地址与对外访问域名（daemon install 会自动捕获当前 Shell 的 MAGPIE_* 与 PATH）
-export MAGPIE_ADDR="0.0.0.0:3425"
-export MAGPIE_PUBLIC_URL="https://ai-gateway.example.com"
-
-# 3. 写入并启动用户级 systemd 服务（--web 表示同一进程同时提供 :3430 控制台）
-magpie daemon install --web
-
-# 4. 开启 linger，保证退出 SSH 后服务随系统开机自启且不中断
-sudo loginctl enable-linger "$USER"
-
-# 5. 查看运行状态、PID、管理台链接（含自动生成的 MAGPIE_WEB_KEY）与日志
-magpie daemon status
-journalctl --user -u magpie -f
-```
-
-> 后续如果你修改了代理环境变量、`PATH` 或升级了二进制，重新执行一次 `magpie daemon install --web` 或 `magpie daemon restart` 即可生效。
-{: .prompt-info }
-
----
-
-### 3.5 方案 C（团队进阶实战）：Hub-and-Spoke 分布式零迁移级联架构
-
-前面两种方案都是**单机集中托管凭证**：把所有订阅账号统一导入一台中心服务器。但在真实团队共建账号池时，往往会遇到三个非常现实的阻力：
-
-1. **号主怕被踢下线**：把 ChatGPT / Codex 订阅导入中心机后，中心机刷新 Refresh Token 会导致号主原开发机登录态失效；
-2. **集中出网风控高**：十几个订阅号挤在同一台中心机 IP 出网，还得额外买和维护独立出口代理池；
-3. **号主怕额度被刷光**：同事愿意把 `$200` 档位订阅的闲置周配额拿出来共享，但最担心自己急用时发现公共池已经把额度吃成 0%。
-
-在真实业务团队的落地实践中，利用 Magpie 原生的 **`remote-magpie` 级联能力**，可以演化出一套非常优雅的 **Hub-and-Spoke 分布式零迁移集群架构**：**凭证根本不离开号主自己的开发机，中心网关只做纯汇聚路由与实名账本。**
-
-![Hub-and-Spoke 分布式零迁移级联架构（凭证不出号主本机）](/assets/images/202612/magpie-hub-spoke-topology.png)
-_Hub-and-Spoke 分布式零迁移级联集群拓扑：纯路由中心 Hub + 号主开发机 Worker 节点_
-
-#### 1. Worker 节点（号主开发机）：原地读凭证 + 6 层硬护栏
-
-每台贡献账号的开发机以**号主本人的 Linux 用户**运行系统级 `magpie.service`（固定校验过的二进制版本并关闭自动更新 `magpie settings set noAutoUpdate on`），把 `CODEX_HOME` 原地指向号主自己的 `.codex` 目录，与本机原 CLI 共享 `auth.json` 与自动续期锁，**单号走本机原 IP 出网、绝不踢号主下线**。同时只给中心 Hub 签发一把最小权限上联 Key：
-
-```bash
-# Worker 节点核心环境变量（/etc/magpie/gateway.env）
-# HOME=/var/lib/magpie
-# MAGPIE_ADDR=0.0.0.0:18317
-# MAGPIE_ALLOW_IPS=127.0.0.1/32,<WORKER_IP>/32,<HUB_IP>/32
-# CODEX_HOME=/data/home/<owner>/.codex
-# MAGPIE_NO_STATS=1
-
-# 签发专供中心 Hub 使用的受限上联 Key，并挂上 6 层硬护栏
-magpie gateway-key add hub-main > /etc/magpie/hub-main.key
-KEY_ID=$(magpie gateway-key list | awk '$2 == "hub-main" {print $1}')
-
-# 1) 仅暴露 codex/*，不泄露开发机上号主私人的其他订阅
-magpie gateway-key models "$KEY_ID" 'codex/*'
-# 2) 禁止 Hub 触碰号主本机的个人 MCP
-magpie gateway-key mcp "$KEY_ID" none
-# 3) 开放只读配额卡片给 Hub 做精准调度与水位播报
-magpie gateway-key quotas "$KEY_ID" on
-# 4) 单节点并发与活跃会话双护栏，防止单号被打穿限流
-magpie gateway-key sessions "$KEY_ID" 10
-magpie gateway-key concurrency "$KEY_ID" 10
-# 5) 核心制度护栏：公共池最多用掉 70% 周配额，永远为号主保底 30% 自留地
-magpie gateway-key limit "$KEY_ID" add account \
-  --account "codex/owner@example.com" --window "7 days" --stop-at 70
-```
-
-#### 2. 纯中心 Hub：零上游登录态 + `systemd` 沙箱加固 + 隐藏底层节点
-
-中心 Hub 设置 `MAGPIE_NO_ACCOUNTS=1` 忽略本机任何旧凭证，并以独立低权限用户 `magpie` 配合 `ProtectSystem=strict`、`ProtectHome=yes`、`CapabilityBoundingSet=` 运行。注册每台 Worker 时将其底层模型隐藏（`provider listed no`），强制团队成员全部走中心聚合好的模型路由组（推荐 **`routing=pace` + `stays=session`**，让同一次长编码会话死锁同一节点吃满 90%+ Prompt Cache）：
-
-```bash
-# 在中心 Hub 注册一台分布式 Worker 节点并纳入统一模型组
-magpie provider add remote-magpie "$WORKER_UPSTREAM_KEY" \
-  url="http://<WORKER_IP>:18317" id="worker-01" name="Owner-A Pro"
-magpie provider refresh-every worker-01 6h
-magpie provider listed worker-01 no
-magpie provider sessions worker-01 10
-
-# 加入统一模型路由组（pace 按周配额剩余速率均衡，session 强锁会话保缓存）
-magpie group set gpt-5.4 "models+=worker-01/codex/gpt-5.4" routing=pace stays=session
-```
-
-#### 3. 生产 SRE 细节：运维封装、异构开发机兜底与 IM 群播报
-
-- **封装统一运维命令（`magpie-admin`）**：用 `runuser -u <run_user> -- env -i ...` 读取 `/etc/magpie/gateway.env` 后再执行二进制，彻底避免管理员 `sudo magpie` 读错 `root` 环境变量或搞乱文件权限；
-- **版本锁定与软链发布**：把通过校验的二进制按 `/opt/magpie/releases/<hash>/magpie` 归档，通过 `/opt/magpie/current` 软链切换，彻底告别自动升级导致半夜配置不兼容；
-- **根盘空间兜底与既有用户服务兼容**：针对 `/` 根分区常年吃紧的开发机，部署脚本可自动检测剩余空间 `< 2 GB` 时切到 `/data/magpie` 并建软链、改用 `TMPDIR=/data/magpie/tmp` 替代 `PrivateTmp=yes`；对号主已经装过个人 `systemd --user` 服务的机器，用 `override.conf` 非侵入注入 `MAGPIE_ALLOW_IPS` 与端口即可；
-- **轻量级 IM 定时配额播报**：在 Hub 上配一个 `systemd timer`（如每 4 小时一次、00:00–08:00 静默），用小脚本解析 `magpie quota --json` 与 `magpie usage --csv today`，把公共池总可用水位、扣除 30% 保底后的各节点剩余、重置时间及额外 Reset Card（重置卡）折算容量推送到研发群，比搭一套无人打开的重型监控大盘实用得多。
-
-> **架构权衡提示**：Hub-and-Spoke 模式下，任意 Worker 宕机都会自动无缝摘除；中心 Hub 虽是逻辑单点，但由于设置了 `MAGPIE_NO_ACCOUNTS=1` 不持有任何上游 OAuth 登录态，状态极轻——定期备份 Hub 的 `/var/lib/magpie/.config/magpie/` 与 `/etc/magpie/` 即可几分钟内完成冷备接管。此外建议在路由组末尾追加一层按量 API Key，防止大促/发版高峰全池同时触达 70% 保底线时公共池短暂不可用。
-{: .prompt-tip }
 
 ---
 
@@ -585,8 +544,8 @@ magpie provider add openai-compat sk-dummy url=http://10.0.1.50:11434/v1 id=loca
 
 每次客户端请求抵达 Magpie 网关后，调度器都会严格执行一条 6 步流水线：
 
-![单次请求进入账号池后的 6 步选号与容错流程](/assets/images/202612/magpie-account-selection-pipeline.png)
-_单次请求在 Magpie 网关内的 6 步选号、Prompt Cache 粘性保持与无感接管流程_
+![单次请求进入账号池后的 6 步选号与容错流程](/assets/images/202612/magpie-account-selection-pipeline.png){: width="760" }
+*图：单次请求在 Magpie 网关内的 6 步选号、Prompt Cache 粘性保持与无感接管流程。*
 
 这里最值得工程团队关注的是 **Step 04（故障冷却置底）** 与 **Step 05（会话缓存粘性置顶）**：
 
@@ -669,14 +628,12 @@ magpie gateway-key accounts <key-id> @Work
 # 3. 限制可访问的模型与路由组（通配符控制，防止误选天价模型）
 magpie gateway-key models <key-id> "group/daily-coding" "group/flagship-coding" "group/fast-utility"
 
-# 4. 叠加双窗口预算护栏：每周 $25 上限（周一 0 点北京时间重置）+ 5 小时滚动上限 $4
-magpie gateway-key limits set <key-id> \
-  --period week --amount 25 --reset-day mon --zone Asia/Shanghai
-magpie gateway-key limits set <key-id> \
-  --period 5h --amount 4
+# 4. 叠加双窗口预算护栏：每周 $25 上限 + 5 小时滚动上限 $4
+magpie gateway-key limit <key-id> week --cost 25
+magpie gateway-key limit <key-id> add 5h --cost 4
 
 # 5. 上游水位保护：当某主力共享账号 5h 窗口用到 80% 时，提前对该 Key 熔断，留 20% 缓冲给紧急线上故障
-magpie gateway-key limits set <key-id> \
+magpie gateway-key limit <key-id> add account \
   --account claude/team-max-1@example.com --window 5h --stop-at 80
 
 # 6. 开启配额卡片只读可见，方便成员自助查剩余额度
@@ -758,8 +715,8 @@ for f in d["files"]:
 
 在[《Orca 实战指南》]({% post_url 2026-12-25-orca-in-action %})里，我们聊过一个很实际的问题：**Orca 本身只做单机多 Agent 编排和 Git Worktree 隔离，不提供团队多租户账号池。** 把 Magpie 放在底层做账号池，把 Orca 放在开发者本机做编排，二者正好形成完美的**职责正交**：
 
-![团队落地拓扑：成员本机 Orca 编排 + 中心 Magpie 账号池](/assets/images/202612/magpie-orca-division.png)
-_成员本机 Orca 编排工作台与中心 Magpie 账号池的团队协同拓扑_
+![团队落地拓扑：成员本机 Orca 编排 + 中心 Magpie 账号池](/assets/images/202612/magpie-orca-division.png){: width="760" }
+*图：成员本机 Orca 编排工作台与中心 Magpie 账号池的团队协同拓扑。*
 
 对于同时使用多个 Agent CLI 的成员，除了逐个配 Base URL，还可以直接在本机也装一个轻量的 Magpie，把中心服务器加为 **Remote Magpie**：
 
@@ -918,7 +875,7 @@ service:
 
 ## 十、实战落地方案：10 人混合开发环境全员互助池与按需会话采集
 
-前九章分别拆解了 Magpie 的架构原理、部署方式、多源路由与观测能力。下面把这些模块收拢为一套可直接复制落地的生产方案，面向一个非常典型的中小研发团队场景：
+前九章分别拆解了 Magpie 的选型对比、三种部署形态（含 [3.4 节](#34-方案-c团队进阶hub-and-spoke-分布式零迁移级联架构)的分布式零迁移原理）、路由粘性、[8.2 节](#82-完整会话正文落盘开启-otlp--full-bodies)的 OTLP 正文导出与 [9.1 节](#91-隐私脱敏privacy-masking)的隐私脱敏。下面把这些模块收拢为一套可直接复制落地的生产方案，面向一个非常典型的中小研发团队场景：
 
 - **团队规模与账号形态**：10 名研发成员，每人各自拥有 1 个个人订阅账号（如 Codex / Claude），希望汇入共享池实现**闲忙错峰互助**，同时保证每个账号为号主本人留出保底额度；
 - **混合开发环境与企业网络前提**：每位成员既可能直接在 **办公桌面环境（macOS 笔记本）** 本地用 IDE、Orca 或终端编码，也可能通过 **SSH 连接 Devnet 环境中的个人 Linux CVM** 进行远程开发。在典型的企业办公桌面与 Devnet 互通策略下，除高危端口黑名单（如 `135`、`139`、`1099`、`2375`、`5601`、`5858`、`6066`、`6379`、`7077`、`8500`、`9000`、`9001`、`9292`、`10250`）禁止访问外，其余端口默认放通——因此 Magpie 使用的 **`:18317`（API 网关）** 与 **`:18318`（Web 管理台 + `/me`）** 可从 macOS 办公桌面直接连通 Devnet 中心 Hub，**无需额外部署 Nginx 内网反向代理**，也无需常开 SSH 隧道（仅居家/外网办公时作为备选通道）；
@@ -1237,8 +1194,8 @@ sudo /usr/local/sbin/magpie-admin provider list
    - **Devnet Linux CVM 端（直连 `10.0.0.10:18317`）**：在 `~/.bashrc` 或 `~/.zshrc` 追加以下几行，原有的 `codex` 命令原封不动继续走本机 30% 保底额度，团队共享走 `codex-magpie`：
 
      ```bash
-     export MAGPIE_TEAM_KEY="mgp_<个人实名Key>"
-     export MAGPIE_COLLECT_KEY="mgp_<个人采集Key_可选>"
+     export MAGPIE_TEAM_KEY="sk-magpie-<个人实名Key>"
+     export MAGPIE_COLLECT_KEY="sk-magpie-<个人采集Key_可选>"
 
      # 团队 10 账号互助池（默认不上报正文）
      alias codex-magpie='OPENAI_BASE_URL=http://10.0.0.10:18317/v1 OPENAI_API_KEY="$MAGPIE_TEAM_KEY" codex'
@@ -1479,7 +1436,7 @@ issue_one() {
   local key_name="$1"
   local raw_out key_val key_id
   raw_out="$(/usr/local/sbin/magpie-admin gateway-key add "$key_name")"
-  key_val="$(printf '%s\n' "$raw_out" | grep -Eo 'mgp_[A-Za-z0-9._-]+' | head -n 1 || printf '%s' "$raw_out")"
+  key_val="$(printf '%s\n' "$raw_out" | grep -Eo 'sk-magpie-[A-Za-z0-9._-]+' | head -n 1 || printf '%s' "$raw_out")"
   key_id="$(/usr/local/sbin/magpie-admin gateway-key list | awk -v n="$key_name" '$2 == n {print $1}' | tail -n 1)"
 
   /usr/local/sbin/magpie-admin gateway-key quotas "$key_id" on
