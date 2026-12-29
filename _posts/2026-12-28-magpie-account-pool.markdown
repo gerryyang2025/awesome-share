@@ -2,7 +2,7 @@
 layout: post
 title:  "基于 Magpie 的 AI 编程账号池搭建方案：多订阅聚合、智能路由与团队配额治理"
 date:   2026-12-28 16:42:47 +0800
-last_modified_at: 2026-12-29 13:16:44 +0800
+last_modified_at: 2026-12-29 13:36:08 +0800
 description: "横向对比 Magpie、CLIProxyAPI、Sub2API、OmniRoute、New API、LiteLLM、Bifrost 等业界主流 AI 账号池与网关方案，并基于 yetone/magpie 系统讲解多订阅聚合、协议翻译、Prompt Cache 粘性、Docker / systemd 部署、Gateway Key 团队配额治理与 Orca 协同落地。"
 categories: AI
 tags:
@@ -921,20 +921,20 @@ service:
 前九章分别拆解了 Magpie 的架构原理、部署方式、多源路由与观测能力。下面把这些模块收拢为一套可直接复制落地的生产方案，面向一个非常典型的中小研发团队场景：
 
 - **团队规模与账号形态**：10 名研发成员，每人各自拥有 1 个个人订阅账号（如 Codex / Claude），希望汇入共享池实现**闲忙错峰互助**，同时保证每个账号为号主本人留出保底额度；
-- **混合开发环境**：每位成员既可能直接在 **macOS 笔记本**本地用 IDE、Orca 或终端编码，也可能通过 **SSH 连接各自专属的 Linux CVM** 进行远程开发；
+- **混合开发环境与企业网络前提**：每位成员既可能直接在 **办公桌面环境（macOS 笔记本）** 本地用 IDE、Orca 或终端编码，也可能通过 **SSH 连接 Devnet 环境中的个人 Linux CVM** 进行远程开发。在典型的企业办公桌面与 Devnet 互通策略下，除高危端口黑名单（如 `135`、`139`、`1099`、`2375`、`5601`、`5858`、`6066`、`6379`、`7077`、`8500`、`9000`、`9001`、`9292`、`10250`）禁止访问外，其余端口默认放通——因此 Magpie 使用的 **`:18317`（API 网关）** 与 **`:18318`（Web 管理台 + `/me`）** 可从 macOS 办公桌面直接连通 Devnet 中心 Hub，**无需额外部署 Nginx 内网反向代理**，也无需常开 SSH 隧道（仅居家/外网办公时作为备选通道）；
 - **可控的会话审计**：团队平时需要统一的 Token 与成本统计，但对话正文（Prompt 与模型回复）必须支持**按人或按次按需开启采集**，避免未经授权的全量明文上报。
 
 ### 10.1 落地架构图与设计原则
 
-整套系统由 **1 台独立中心 Hub CVM（2C4G SSD 起步）** 与 **10 台个人常在线 Linux CVM** 组成，macOS 笔记本全部作为纯消费端接入。
+整套系统由 **1 台独立中心 Hub CVM（2C4G SSD 起步，位于 Devnet）** 与 **10 台个人常在线 Linux CVM（位于 Devnet）** 组成，办公桌面上的 macOS 笔记本全部作为纯消费端直连中心 Hub。
 
 ![10 人混合开发环境全员互助池与按需会话采集部署架构](/assets/images/202612/magpie-team-landing-arch.png){: width="760" }
-*图：10 人混合开发环境的 Magpie 落地拓扑。消费面覆盖 macOS 笔记本与 SSH 远程 Linux CVM，供给面由 10 台常在线 Linux CVM 原地承担 Worker，中心 Hub 仅做无凭证汇聚调度与本机回环按需采集。*
+*图：10 人混合开发环境的 Magpie 落地拓扑。办公桌面 macOS 笔记本与 Devnet Linux CVM 均可直连中心 Hub 的 18317 与 18318 端口（免 Nginx），10 台常在线 Linux CVM 原地承担 Worker，中心 Hub 仅做无凭证汇聚调度与本机回环按需采集。*
 
 该架构遵循四条核心边界：
 
-1. **消费端与供给端解耦**：macOS 笔记本因存在合盖休眠、Wi-Fi/VPN 出口 IP 漂移和下班断网等问题，**只承担客户端消费与浏览器访问 `/me` 管理台，绝不运行 Worker**；所有订阅账号的 Worker 进程严格落在 7×24 在线的个人 Linux CVM 上。
-2. **凭证原地保留、中心零密文**：每台个人 Linux CVM 直接读取本机原有的 `~/.codex/auth.json`（或 Claude 登录态），继续沿用本机原出口 IP 访问上游模型厂商；中心 Hub 强制设置 `MAGPIE_NO_ACCOUNTS=1`，即便 Hub 磁盘泄露也不会暴露任何成员的上游账号凭证。
+1. **消费端与供给端解耦**：macOS 笔记本因存在合盖休眠、Wi-Fi/VPN 出口 IP 漂移和下班断网等问题，**只承担客户端消费与浏览器访问 `/me` 管理台，绝不运行 Worker**；所有订阅账号的 Worker 进程严格落在 7×24 在线的 Devnet 个人 Linux CVM 上。
+2. **凭证原地保留、中心零密文**：每台个人 Linux CVM 直接读取号主本机原有的 `~/.codex/auth.json`（或 Claude 登录态），继续沿用本机原出口 IP 访问上游模型厂商；中心 Hub 强制设置 `MAGPIE_NO_ACCOUNTS=1`，即便 Hub 磁盘泄露也不会暴露任何成员的上游账号凭证。
 3. **互助与自用兼顾**：每台 CVM Worker 签发给中心 Hub 的专用 Key 都配置 `--stop-at 70` 水位熔断，共享出前 70% 的窗口额度参与团队互助，同时自动为号主本人保留 30% 保底额度。
 4. **原始正文不出本机过滤**：中心 Hub 开启 OTLP 正文导出时，仅向本机回环地址 `127.0.0.1:4318` 的 OTel Collector 推送数据；未开启采集标签的成员请求在离开 Hub 网卡前就会被彻底擦除正文字段。
 
@@ -943,255 +943,595 @@ service:
 | 功能模块 | 实现机制 | 给团队带来的直接收益 |
 | :--- | :--- | :--- |
 | **10 人 10 账号对称互助池** | 10 台个人 Linux CVM 各自运行轻量 `magpie serve` Worker，中心 Hub 通过 `remote-magpie` 统一汇聚进公共路由组，启用 `routing=pace` + `stays=session` | 平时开会、写文档或休假成员的闲置额度自动借给高强度编码成员；同一会话死锁同一节点，吃满 90%+ Prompt Cache |
-| **号主 30% 保底与 6 层防越权护栏** | Worker 侧为 Hub 签发受限 Key：锁定模型白名单（如 `codex/*`）、关闭 MCP（`mcp=none`）、限制会话与并发（`sessions=10`、`concurrency=10`）、开启 `--stop-at 70` 并仅放行 Hub VPC IP | 号主不用担心自己付费的账号被队友刷光；触达 70% 后中心池自动切走，号主直连本机命令随时可用剩余 30% 额度 |
-| **双端统一归因与自助门户** | 每名成员在 macOS 和个人 Linux CVM 上复用同一把实名 Gateway Key，单人并发上限预留至 `concurrency=6~8`，并通过 `:18318/me` 自助查看全池水位与个人账单 | 双端用量自动合并归因到个人，不会出现本地 IDE 与远程 CVM 同时跑任务时互相打成 `429` 的问题 |
+| **号主 30% 保底与 6 层防越权护栏** | Worker 侧为 Hub 签发受限 Key：锁定模型白名单（如 `codex/*`）、关闭 MCP（`mcp=none`）、限制会话与并发（`sessions=10`、`concurrency=10`）、开启 `--stop-at 70` 并仅放行 Hub IP | 号主不用担心自己付费的账号被队友刷光；触达 70% 后中心池自动切走，号主直连本机命令随时可用剩余 30% 额度 |
+| **免 Nginx 双端直连与统一归因** | 办公桌面 macOS 与 Devnet CVM 直连 `:18317` / `:18318`（居家办公备选 `ssh -L 18318`），双端复用同一实名 Key，单人并发预留 `concurrency=6~8` | 省去 Nginx 维护与 SSE/WS 缓冲排障成本；双端账单自动合并归因，本地与远程同时跑任务不自撞 `429` |
 | **按人 / 按会话按需采集正文** | 利用 Magpie OTLP 原生携带的 `magpie.gateway_key.name` 标签，在 Hub 本机 OTel Collector 中以 Key 名称后缀 `-collect` 作为正文放行开关 | 零重启秒级切换单人是否上报对话正文；既支持管理员改名控制，也支持成员通过双 Alias 按单次会话自主选择是否上报 |
 | **全池满载无感兜底** | 中心路由组末尾挂接团队公共按量 API 或编程套餐（GLM / DeepSeek / OpenRouter），并叠加 Hub 隐私脱敏（Privacy Masking） | 当 10 台 CVM 全部触发 70% 保底水位时自动平滑接管，开发不中断，同时防止源码密钥随 Prompt 外泄 |
 
-### 10.3 分步部署方法
+### 10.3 四阶段裸机加固部署方案
 
-#### 第一步：部署中心 Hub CVM（网关 + Web 管理台 + 本机回环 OTel Collector）
+相比容器方案，裸机固定版本二进制 + 加固 `systemd` 单元在个人 Linux CVM 上零 Docker 依赖、内存占用仅几十 MB，且 Hub 与 10 台 Worker 可以保持**100% 同一份二进制版本**。
 
-在独立中心 Hub CVM（2C4G SSD，建议同 VPC 内网固定 IP，例如 `10.0.0.10`）上创建 `/opt/magpie-hub` 目录，同时编排 Magpie 中心网关与本机回环 OTel Collector。
+#### 阶段一：部署中心 Hub CVM（全套服务：网关 + Web 管理台 + `/me`）
 
-先编写本机回环过滤配置 `otel-collector-config.yaml`：仅监听 `127.0.0.1:4318`，只有 `magpie.gateway_key.name` 以 `-collect` 结尾的 Span 会保留对话正文并推送到下游分析库，其余成员的 Span 在离开 Hub 本机前自动剥离所有正文属性（仍保留 Token、费用、耗时与状态码元数据）。
+1. **安装固定版本二进制与专用低权限用户**
 
-```yaml
-receivers:
-  otlp:
-    protocols:
-      http:
-        # 仅监听本机回环，确保未过滤的对话正文不出 Hub 机器
-        endpoint: 127.0.0.1:4318
+   在中心 Hub CVM（假设 Devnet IP 为 `10.0.0.10`）上创建无登录权限的系统用户 `magpie` 与专属数据目录 `/var/lib/magpie`，将固定版本二进制放入 `/opt/magpie/releases/<version>/magpie` 并建立 `/opt/magpie/current/magpie` 软链，方便后续灰度升级与秒级回滚。
 
-processors:
-  # 策略 A（推荐）：未带 -collect 后缀的 Key 仅擦除对话正文，保留 Token/费用/耗时等元数据
-  transform/strip_unopted_bodies:
-    error_mode: ignore
-    trace_statements:
-      - context: span
-        statements:
-          - delete_matching_keys(attributes, "^(langfuse\\.observation\\.(input|output)|langfuse\\.trace\\.(input|output)|gen_ai\\.(prompt|completion|input|output)|input\\.value|output\\.value).*") where attributes["magpie.gateway_key.name"] == nil or not IsMatch(attributes["magpie.gateway_key.name"], ".*-collect$")
+   ```bash
+   MAGPIE_VERSION="v0.x.y" # 替换为团队锁定的发布版本号
+   sudo useradd --system --home-dir /var/lib/magpie --create-home \
+     --shell /usr/sbin/nologin magpie
+   sudo install -d -m 0755 "/opt/magpie/releases/${MAGPIE_VERSION}" /etc/magpie
+   sudo install -d -o magpie -g magpie -m 0750 /var/lib/magpie
 
-  # 策略 B（可选）：若未开启采集的成员连元数据也不希望外发，取消下面注释并加入 pipeline
-  # filter/only_opted_in:
-  #   error_mode: ignore
-  #   traces:
-  #     span:
-  #       - 'attributes["magpie.gateway_key.name"] == nil or not IsMatch(attributes["magpie.gateway_key.name"], ".*-collect$")'
+   # 放置对应架构的静态二进制并建立 current 软链
+   sudo install -m 0755 ./magpie "/opt/magpie/releases/${MAGPIE_VERSION}/magpie"
+   sudo ln -sfn "/opt/magpie/releases/${MAGPIE_VERSION}" /opt/magpie/current
+   /opt/magpie/current/magpie --version
+   ```
 
-  batch:
-    timeout: 5s
-    send_batch_size: 128
+2. **写入中心环境变量 `/etc/magpie/gateway.env`（权限 `0600`）**
 
-exporters:
-  # 按需启用 Langfuse、ClickHouse 或本地 JSONL 归档
-  otlphttp/langfuse:
-    endpoint: "http://<LANGFUSE_HOST>:3000/api/public/otel"
-    headers:
-      Authorization: "Basic <base64(pk:sk)>"
-      x-langfuse-ingestion-version: "4"
-  file/archive:
-    path: /var/log/magpie-audit/collected-sessions.jsonl
-    rotation:
-      max_megabytes: 200
-      max_days: 90
+   该文件集中声明零凭证隔离、Devnet + 办公桌面网段白名单，以及指向本机回环 `127.0.0.1:4318` 的按需 OTLP 采集开关（如暂不启用会话采集，将 `MAGPIE_OTEL_ENABLED` 保持为 `false` 即可）。
 
-service:
-  pipelines:
-    traces:
-      receivers: [otlp]
-      processors: [transform/strip_unopted_bodies, batch]
-      exporters: [otlphttp/langfuse, file/archive]
-```
-{: file="/opt/magpie-hub/otel-collector-config.yaml" }
+   ```bash
+   sudo tee /etc/magpie/gateway.env >/dev/null <<'EOF'
+   HOME=/var/lib/magpie
+   TZ=Asia/Shanghai
+   # 中心 Hub 严格零凭证，绝不读取或保存任何成员的上游订阅账号
+   MAGPIE_NO_ACCOUNTS=1
+   # 放行本机、Devnet 网段与办公桌面网段（按公司实际 CIDR 填写）
+   MAGPIE_ALLOW_IPS=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12
+   # 按需会话采集：开启后仅推向本机回环 Collector（127.0.0.1:4318）按 Key 标签过滤
+   MAGPIE_OTEL_ENABLED=false
+   MAGPIE_OTEL_ENDPOINT=http://127.0.0.1:4318
+   MAGPIE_OTEL_BODIES=true
+   MAGPIE_OTEL_BODIES_WHOLE=false
+   MAGPIE_OTEL_METRICS=false
+   EOF
+   sudo chown root:root /etc/magpie/gateway.env
+   sudo chmod 0600 /etc/magpie/gateway.env
+   ```
 
-接着编写中心 Hub 的 `docker-compose.yml`。这里让 Magpie 同时开启 `:18317`（VPC 直连网关端口）和 `:18318`（Web 管理台、`/me` 自助页与强制鉴权的 `/v1/*` API 端口），并使用 `network_mode: host` 让 Magpie 与 OTel Collector 经由本机回环 `127.0.0.1:4318` 直接通信、同时完整保留调用方真实内网 IP 供白名单校验。
+   > `systemd` 会在降权到 `User=magpie` 之前以 `root` 读取 `EnvironmentFile=`，因此将 `/etc/magpie/gateway.env` 权限收紧为 `0600`（`root:root`）既最安全，又不影响服务启动与 `sudo magpie-admin` 加载。
+   {: .prompt-tip }
 
-```yaml
-services:
-  magpie-hub:
-    image: ghcr.io/yetone/magpie:stable
-    container_name: magpie-hub
-    restart: unless-stopped
-    network_mode: host
-    stop_grace_period: 70s
-    # 同时开放 API 网关（:18317）与 Web 管理台/强制鉴权 API（:18318）
-    command: ["serve", "--addr", "0.0.0.0:18317", "--web", "0.0.0.0:18318"]
-    environment:
-      TZ: "Asia/Shanghai"
-      # 中心 Hub 严格零凭证，只通过 remote-magpie 级联下游 Worker
-      MAGPIE_NO_ACCOUNTS: "1"
-      # 放行 VPC 网段；若办公网/VPN 直达 VPC，可追加办公网 CIDR
-      MAGPIE_ALLOW_IPS: "10.0.0.0/16"
-      # OTLP 仅推向本机回环 Collector，由 Collector 按 Key 后缀决定是否保留正文
-      MAGPIE_OTEL_ENABLED: "true"
-      MAGPIE_OTEL_ENDPOINT: "http://127.0.0.1:4318"
-      MAGPIE_OTEL_BODIES: "true"
-      MAGPIE_OTEL_BODIES_WHOLE: "false"
-      MAGPIE_OTEL_METRICS: "false"
-    volumes:
-      - /opt/magpie-hub/config:/config
+3. **封装统一运维命令 `/usr/local/sbin/magpie-admin`**
 
-  otel-collector:
-    image: otel/opentelemetry-collector-contrib:latest
-    container_name: magpie-otel-collector
-    restart: unless-stopped
-    network_mode: host
-    command: ["--config=/etc/otelcol-contrib/config.yaml"]
-    volumes:
-      - /opt/magpie-hub/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
-      - /var/log/magpie-audit:/var/log/magpie-audit
-```
-{: file="/opt/magpie-hub/docker-compose.yml" }
+   如果管理员直接用 `root` 执行 `magpie gateway-key ...`，配置会误写到 `/root/.config/magpie` 导致与 `magpie` 用户的运行态分裂。封装统一的 `magpie-admin` 包装器后，所有运维命令都自动切到 `magpie` 用户并加载 `/etc/magpie/gateway.env`。
 
-执行启动并确认两个容器健康运行：
+   ```bash
+   sudo tee /usr/local/sbin/magpie-admin >/dev/null <<'EOF'
+   #!/usr/bin/env bash
+   set -euo pipefail
+   set -a
+   # shellcheck disable=SC1091
+   source /etc/magpie/gateway.env
+   set +a
+   exec sudo -u magpie -E HOME=/var/lib/magpie /opt/magpie/current/magpie "$@"
+   EOF
+   sudo chmod 0755 /usr/local/sbin/magpie-admin
+   ```
+
+4. **配置加固版 `systemd` 服务 `/etc/systemd/system/magpie.service` 并启动**
+
+   通过 `ProtectSystem=strict`、`ProtectHome=yes`、`CapabilityBoundingSet=` 与 `NoNewPrivileges=yes` 收紧进程权限，同时开启 `:18317`（API 网关）和 `:18318`（Web 管理台、`/me` 自助页及强制鉴权的 `/v1/*` API）：
+
+   ```ini
+   [Unit]
+   Description=Magpie Central Team Hub (Gateway + Web Console)
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   Type=simple
+   User=magpie
+   Group=magpie
+   WorkingDirectory=/var/lib/magpie
+   EnvironmentFile=/etc/magpie/gateway.env
+   ExecStart=/opt/magpie/current/magpie serve --addr 0.0.0.0:18317 --web 0.0.0.0:18318
+   Restart=on-failure
+   RestartSec=5
+   TimeoutStopSec=70
+   LimitNOFILE=65536
+   NoNewPrivileges=yes
+   PrivateTmp=yes
+   ProtectSystem=strict
+   ProtectHome=yes
+   ReadWritePaths=/var/lib/magpie
+   CapabilityBoundingSet=
+   AmbientCapabilities=
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   {: file="/etc/systemd/system/magpie.service" }
+
+   启动并验证两个端口正常监听：
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now magpie
+   sudo systemctl status magpie --no-pager
+   ss -tlnp | grep -E '18317|18318'
+   ```
+
+   **可选：启用按人 / 按会话按需正文采集（本机回环 OTel Collector）**。当团队需要采集指定成员或指定会话的正文时，在中心 Hub 同机安装 `otelcol-contrib`，写入 `/etc/otelcol-contrib/config.yaml` 并把 `/etc/magpie/gateway.env` 中的 `MAGPIE_OTEL_ENABLED` 改为 `true` 重载即可。Collector 仅监听 `127.0.0.1:4318`，只有 `magpie.gateway_key.name` 以 `-collect` 结尾的请求会保留正文，其余请求在出本机前自动擦除正文字段：
+
+   ```yaml
+   receivers:
+     otlp:
+       protocols:
+         http:
+           endpoint: 127.0.0.1:4318
+
+   processors:
+     # 策略 A（推荐）：未带 -collect 后缀的 Key 仅擦除对话正文，保留 Token/费用/耗时等元数据
+     transform/strip_unopted_bodies:
+       error_mode: ignore
+       trace_statements:
+         - context: span
+           statements:
+             - delete_matching_keys(attributes, "^(langfuse\\.observation\\.(input|output)|langfuse\\.trace\\.(input|output)|gen_ai\\.(prompt|completion|input|output)|input\\.value|output\\.value).*") where attributes["magpie.gateway_key.name"] == nil or not IsMatch(attributes["magpie.gateway_key.name"], ".*-collect$")
+
+     # 策略 B（可选）：若未开启采集的用户连元数据也不外发，取消注释并加入 pipeline
+     # filter/only_opted_in:
+     #   error_mode: ignore
+     #   traces:
+     #     span:
+     #       - 'attributes["magpie.gateway_key.name"] == nil or not IsMatch(attributes["magpie.gateway_key.name"], ".*-collect$")'
+
+     batch:
+       timeout: 5s
+       send_batch_size: 128
+
+   exporters:
+     otlphttp/langfuse:
+       endpoint: "http://<LANGFUSE_DEVNET_HOST>:3000/api/public/otel"
+       headers:
+         Authorization: "Basic <base64(pk:sk)>"
+         x-langfuse-ingestion-version: "4"
+     file/archive:
+       path: /var/log/magpie-audit/collected-sessions.jsonl
+       rotation:
+         max_megabytes: 200
+         max_days: 90
+
+   service:
+     pipelines:
+       traces:
+         receivers: [otlp]
+         processors: [transform/strip_unopted_bodies, batch]
+         exporters: [otlphttp/langfuse, file/archive]
+   ```
+   {: file="/etc/otelcol-contrib/config.yaml" }
+
+#### 阶段二：在贡献订阅的成员 CVM 上部署轻量 Worker（每台 3 分钟）
+
+1. **将中心 Hub 上同一版本的 `/opt/magpie/current/magpie` 分发至 Worker 机**
+
+   从中心 Hub 直接分发二进制（而非各机分别下载 `latest`），确保全集群版本 100% 一致：
+
+   ```bash
+   # 在中心 Hub 上将二进制同步至成员 CVM（以 worker-01 / alice 为例）
+   scp /opt/magpie/current/magpie alice@10.0.0.101:/tmp/magpie
+   # 在该成员 CVM 上安装到与 Hub 对齐的目录结构
+   sudo install -d -m 0755 /opt/magpie/releases/pinned /etc/magpie
+   sudo install -m 0755 /tmp/magpie /opt/magpie/releases/pinned/magpie
+   sudo ln -sfn /opt/magpie/releases/pinned /opt/magpie/current
+   rm -f /tmp/magpie
+   ```
+
+2. **写入 `/etc/magpie/gateway.env`（白名单严格只放行本机与中心 Hub）**
+
+   ```bash
+   sudo tee /etc/magpie/gateway.env >/dev/null <<'EOF'
+   TZ=Asia/Shanghai
+   # 严格只允许本机回环与中心 Hub 单机访问，阻断同网段其他机器直连
+   MAGPIE_ALLOW_IPS=127.0.0.1/32,10.0.0.10/32
+   EOF
+   sudo chown root:root /etc/magpie/gateway.env
+   sudo chmod 0600 /etc/magpie/gateway.env
+   ```
+
+3. **配置 `/etc/systemd/system/magpie.service` 以号主本人 `User=alice` 运行纯网关模式（不开 `--web`）**
+
+   因为需要原地读取号主本机 `~/.codex/auth.json`（或 Claude 登录态），Worker 服务必须以号主本人身份运行，且仅执行 `serve` 纯网关模式（不暴露 Web UI）：
+
+   ```ini
+   [Unit]
+   Description=Magpie Member CVM Worker (Headless Gateway)
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   Type=simple
+   User=alice
+   Group=alice
+   WorkingDirectory=/home/alice
+   Environment="HOME=/home/alice"
+   EnvironmentFile=/etc/magpie/gateway.env
+   ExecStart=/opt/magpie/current/magpie serve --addr 0.0.0.0:18317
+   Restart=on-failure
+   RestartSec=5
+   TimeoutStopSec=70
+   LimitNOFILE=65536
+   NoNewPrivileges=yes
+   PrivateTmp=yes
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   {: file="/etc/systemd/system/magpie.service (Worker)" }
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now magpie
+   ```
+
+4. **启动后，在该 Worker 上签发专供 Hub 使用的上联 Key 并加满 6 层护栏**
+
+   切到号主身份签发 `hub-main` Key，并一次性打满模型白名单、禁 MCP、放行配额查询、限并发会话以及 `--stop-at 70` 号主 30% 保底水位：
+
+   ```bash
+   sudo -u alice -H bash -lc '
+     set -euo pipefail
+     mkdir -p ~/.config/magpie-worker
+     /opt/magpie/current/magpie gateway-key add hub-main > ~/.config/magpie-worker/hub-main.key
+     chmod 600 ~/.config/magpie-worker/hub-main.key
+     KEY_ID=$(/opt/magpie/current/magpie gateway-key list | awk '\''$2 == "hub-main" {print $1}'\'')
+
+     /opt/magpie/current/magpie gateway-key models "$KEY_ID" "codex/*"
+     /opt/magpie/current/magpie gateway-key mcp "$KEY_ID" none
+     /opt/magpie/current/magpie gateway-key quotas "$KEY_ID" on
+     /opt/magpie/current/magpie gateway-key sessions "$KEY_ID" 10
+     /opt/magpie/current/magpie gateway-key concurrency "$KEY_ID" 10
+     /opt/magpie/current/magpie gateway-key limit "$KEY_ID" add account \
+       --account "codex/alice@example.com" --window "7 days" --stop-at 70
+     echo "上联 Key 已保存至 ~/.config/magpie-worker/hub-main.key"
+   '
+   ```
+
+#### 阶段三：在中心 Hub 纳管节点、建路由组 & 挂按量兜底
+
+收集完 10 台 Worker 的 `hub-main.key` 后，在中心 Hub 上统一通过 `/usr/local/sbin/magpie-admin` 注册节点、隐藏单节点模型名、建立 `routing=pace` + `stays=session` 聚合路由组，并追加团队公共按量 API 作为全池 70% 水位触线时的自动兜底：
 
 ```bash
-mkdir -p /opt/magpie-hub/config /var/log/magpie-audit
-cd /opt/magpie-hub && docker compose up -d
-docker compose ps
+# 1. 注册 10 台 CVM Worker（示例展示 worker-01 与 worker-02，其余 8 台同理循环）
+sudo /usr/local/sbin/magpie-admin provider add remote-magpie "<WORKER_01_HUB_KEY>" \
+  url=http://10.0.0.101:18317 id=worker-01
+sudo /usr/local/sbin/magpie-admin provider listed worker-01 no
+
+sudo /usr/local/sbin/magpie-admin provider add remote-magpie "<WORKER_02_HUB_KEY>" \
+  url=http://10.0.0.102:18317 id=worker-02
+sudo /usr/local/sbin/magpie-admin provider listed worker-02 no
+
+# 2. 构建中心聚合路由组：pace 错峰均衡 + session 会话缓存粘性
+for i in $(seq -w 1 10); do
+  sudo /usr/local/sbin/magpie-admin group set gpt-5.4 \
+    "models+=worker-${i}/codex/gpt-5.4" routing=pace stays=session
+done
+
+# 3. 挂载团队公共按量 API（OpenRouter / GLM / DeepSeek）作为自动兜底
+sudo /usr/local/sbin/magpie-admin provider add openrouter "<TEAM_OPENROUTER_KEY>" id=fallback-or
+sudo /usr/local/sbin/magpie-admin provider listed fallback-or no
+sudo /usr/local/sbin/magpie-admin group set gpt-5.4 \
+  "fallbacks+=fallback-or/openai/gpt-5.4"
+
+# 4. 打开 Web 管理台（http://10.0.0.10:18318）启用 Privacy Masking 并验证全池健康
+sudo /usr/local/sbin/magpie-admin provider list
 ```
 
-#### 第二步：在 10 台个人 Linux CVM 上原地部署轻量 Worker
+#### 阶段四：为 10 位成员批量签发实名 Key 并 30 秒接入
 
-在每位成员的个人 Linux CVM 上（假设本机已执行过 `codex login`，凭证位于 `~/.codex/auth.json`），安装 Magpie 并运行以下初始化脚本，将本机原账号以“仅限 Hub 访问 + 30% 号主保底”的方式接入共享池：
+1. **在中心 Hub 批量签发 10 把实名 Key（1 人 1 Key + 限流护栏）**
+
+   每位成员分配一把实名 Key（如 `alice`），开启 `/me` 配额可见（`quotas on`）、为 macOS + Linux CVM 双端开发预留并发余量（`concurrency 8`）并挂上合理的周预算上限（直接使用下文 `issue-team-keys.sh` 即可一键完成）。按需开启对话正文采集支持两种模式，均**零重启生效**：
+
+   - **管理员按人开关**：在 Hub Web 管理台（`http://10.0.0.10:18318`）或 Admin API `POST /v1/magpie/admin/gateway-keys/rename-key` 将成员 Key 改名为 `alice-collect` 即刻开始采集正文，改回 `alice` 即刻停止，成员无需更换本地密钥；
+   - **成员按单次会话自助开关**：额外签发 `alice-collect`（`issue-team-keys.sh --with-collect`），成员平时用 `codex-magpie`（不上报正文），需要沉淀标杆案例时切 `codex-share`（上报该次会话）。
+
+2. **10 位成员在各自 CVM 与 macOS 笔记本上 30 秒并存接入（不影响原有配置）**
+
+   - **Devnet Linux CVM 端（直连 `10.0.0.10:18317`）**：在 `~/.bashrc` 或 `~/.zshrc` 追加以下几行，原有的 `codex` 命令原封不动继续走本机 30% 保底额度，团队共享走 `codex-magpie`：
+
+     ```bash
+     export MAGPIE_TEAM_KEY="mgp_<个人实名Key>"
+     export MAGPIE_COLLECT_KEY="mgp_<个人采集Key_可选>"
+
+     # 团队 10 账号互助池（默认不上报正文）
+     alias codex-magpie='OPENAI_BASE_URL=http://10.0.0.10:18317/v1 OPENAI_API_KEY="$MAGPIE_TEAM_KEY" codex'
+     # 可选：按单次会话主动上报正文
+     alias codex-share='OPENAI_BASE_URL=http://10.0.0.10:18317/v1 OPENAI_API_KEY="$MAGPIE_COLLECT_KEY" codex'
+     ```
+
+   - **办公桌面 macOS 笔记本端（直连 `10.0.0.10:18317` 与 `10.0.0.10:18318`，免 Nginx）**：
+     - 浏览器直接打开 `http://10.0.0.10:18318/me` 查看全池剩余水位与个人用量；
+     - 本地同时使用 Claude Code、Codex、Orca、VS Code / Zed 等多工具时，推荐在 macOS 安装本地 Magpie 并将中心 Hub 挂载为 Remote Magpie 自动接管，或直接复用上方相同的 Shell Alias：
+
+       ```bash
+       brew install yetone/tap/magpie
+       magpie provider add remote-magpie "$MAGPIE_TEAM_KEY" \
+         url=http://10.0.0.10:18317 id=team
+       ```
+
+     - **居家 / 非办公网备选通道**：若临时脱离办公网无法直达 Devnet，仅需在 macOS 的 `~/.ssh/config` 中加一行 `LocalForward 127.0.0.1:18318 10.0.0.10:18318`（借道个人 CVM 转发至 Hub 的 `:18318`），连上 SSH 后即可通过 `http://127.0.0.1:18318` 继续使用 API 与 `/me`。
+
+### 10.4 配套一键安装脚本包
+
+为避免 11 台机器手工敲命令出错，下面给出可直接保存执行的完整三件套脚本包（`install-hub.sh` + `install-worker.sh` + `issue-team-keys.sh`）。
+
+#### 脚本 1：`install-hub.sh`（中心 Hub CVM 一键安装与加固）
 
 ```bash
-# 1. 安装 Magpie（已安装可跳过）
-curl -fsSL https://raw.githubusercontent.com/yetone/magpie/main/install.sh | sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-# 2. 为中心 Hub 签发专用受限 Key，并施加 6 层安全与保底护栏
-OWNER_ACCOUNT="codex/<成员邮箱>"
-HUB_VPC_IP="10.0.0.10"
+# 用法：sudo ./install-hub.sh /path/to/magpie v0.x.y "127.0.0.1/32,10.0.0.0/8,172.16.0.0/12"
+BIN_SRC="${1:?请传入本地 magpie 二进制路径}"
+VERSION="${2:?请传入锁定版本号（如 v0.x.y）}"
+ALLOW_IPS="${3:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12}"
 
-mkdir -p ~/.config/magpie-worker
-magpie gateway-key add hub-main > ~/.config/magpie-worker/hub-main.key
-chmod 600 ~/.config/magpie-worker/hub-main.key
-KEY_ID=$(magpie gateway-key list | awk '$2 == "hub-main" {print $1}')
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "请使用 sudo 或 root 权限运行 install-hub.sh" >&2
+  exit 1
+fi
+[[ -x "$BIN_SRC" ]] || { echo "二进制不可执行: $BIN_SRC" >&2; exit 1; }
 
-magpie gateway-key models "$KEY_ID" 'codex/*'
-magpie gateway-key mcp "$KEY_ID" none
-magpie gateway-key quotas "$KEY_ID" on
-magpie gateway-key sessions "$KEY_ID" 10
-magpie gateway-key concurrency "$KEY_ID" 10
-# 7 天窗口用量达到 70% 时自动拒绝中心池，留 30% 给号主本人直连使用
-magpie gateway-key limit "$KEY_ID" add account \
-  --account "$OWNER_ACCOUNT" --window "7 days" --stop-at 70
-```
+# 1. 创建专用低权限用户与目录
+if ! id -u magpie >/dev/null 2>&1; then
+  useradd --system --home-dir /var/lib/magpie --create-home \
+    --shell /usr/sbin/nologin magpie
+fi
+install -d -m 0755 "/opt/magpie/releases/${VERSION}" /etc/magpie
+install -d -o magpie -g magpie -m 0750 /var/lib/magpie
 
-随后用用户级 `systemd`（`~/.config/systemd/user/magpie-worker.service`）常驻运行该 Worker，且把 `MAGPIE_ALLOW_IPS` 锁死为中心 Hub 的单机内网 IP：
+install -m 0755 "$BIN_SRC" "/opt/magpie/releases/${VERSION}/magpie"
+ln -sfn "/opt/magpie/releases/${VERSION}" /opt/magpie/current
 
-```ini
+# 2. 写入中心环境变量（权限 0600，仅 root 读取后由 systemd 注入服务）
+cat >/etc/magpie/gateway.env <<EOF
+HOME=/var/lib/magpie
+TZ=Asia/Shanghai
+MAGPIE_NO_ACCOUNTS=1
+MAGPIE_ALLOW_IPS=${ALLOW_IPS}
+MAGPIE_OTEL_ENABLED=false
+MAGPIE_OTEL_ENDPOINT=http://127.0.0.1:4318
+MAGPIE_OTEL_BODIES=true
+MAGPIE_OTEL_BODIES_WHOLE=false
+MAGPIE_OTEL_METRICS=false
+EOF
+chown root:root /etc/magpie/gateway.env
+chmod 0600 /etc/magpie/gateway.env
+
+# 3. 封装统一运维命令 /usr/local/sbin/magpie-admin
+cat >/usr/local/sbin/magpie-admin <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+set -a
+# shellcheck disable=SC1091
+source /etc/magpie/gateway.env
+set +a
+exec sudo -u magpie -E HOME=/var/lib/magpie /opt/magpie/current/magpie "$@"
+EOF
+chmod 0755 /usr/local/sbin/magpie-admin
+
+# 4. 写入加固版 systemd 服务并启动
+cat >/etc/systemd/system/magpie.service <<'EOF'
 [Unit]
-Description=Magpie Personal CVM Worker
+Description=Magpie Central Team Hub (Gateway + Web Console)
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
-Environment="MAGPIE_ALLOW_IPS=10.0.0.10/32"
-ExecStart=%h/.local/bin/magpie serve --addr 0.0.0.0:18317
+User=magpie
+Group=magpie
+WorkingDirectory=/var/lib/magpie
+EnvironmentFile=/etc/magpie/gateway.env
+ExecStart=/opt/magpie/current/magpie serve --addr 0.0.0.0:18317 --web 0.0.0.0:18318
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=70
+LimitNOFILE=65536
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/magpie
+CapabilityBoundingSet=
+AmbientCapabilities=
 
 [Install]
-WantedBy=default.target
-```
-{: file="~/.config/systemd/user/magpie-worker.service" }
+WantedBy=multi-user.target
+EOF
 
-启动常驻服务并开启 `linger`，确保成员退出 SSH 后 Worker 仍保持 7×24 在线：
+systemctl daemon-reload
+systemctl enable --now magpie
+sleep 2
+systemctl is-active --quiet magpie
+echo "Hub 启动成功：API :18317 | Web & /me :18318 | 运维命令: sudo magpie-admin"
+```
+{: file="install-hub.sh" }
+
+#### 脚本 2：`install-worker.sh`（成员 Linux CVM 轻量 Worker 一键部署）
 
 ```bash
-systemctl --user daemon-reload
-systemctl --user enable --now magpie-worker
-loginctl enable-linger "$USER"
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 用法：sudo ./install-worker.sh <号主用户名> <中心Hub内网IP> <上游账号名> [二进制路径] [止损水位%]
+# 示例：sudo ./install-worker.sh alice 10.0.0.10 codex/alice@example.com /tmp/magpie 70
+OWNER_USER="${1:?请传入号主 Linux 用户名（如 alice）}"
+HUB_IP="${2:?请传入中心 Hub 内网 IP（如 10.0.0.10）}"
+OWNER_ACCOUNT="${3:?请传入上游账号名（如 codex/alice@example.com）}"
+BIN_SRC="${4:-/opt/magpie/current/magpie}"
+STOP_AT="${5:-70}"
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "请使用 sudo 或 root 权限运行 install-worker.sh" >&2
+  exit 1
+fi
+id -u "$OWNER_USER" >/dev/null 2>&1 || { echo "系统用户不存在: $OWNER_USER" >&2; exit 1; }
+OWNER_GROUP="$(id -gn "$OWNER_USER")"
+OWNER_HOME="$(getent passwd "$OWNER_USER" | cut -d: -f6)"
+
+# 1. 安装与 Hub 一致的二进制
+install -d -m 0755 /opt/magpie/releases/pinned /etc/magpie
+if [[ "$BIN_SRC" != "/opt/magpie/current/magpie" ]]; then
+  [[ -x "$BIN_SRC" ]] || { echo "二进制不可执行: $BIN_SRC" >&2; exit 1; }
+  install -m 0755 "$BIN_SRC" /opt/magpie/releases/pinned/magpie
+  ln -sfn /opt/magpie/releases/pinned /opt/magpie/current
+fi
+[[ -x /opt/magpie/current/magpie ]] || { echo "缺少 /opt/magpie/current/magpie" >&2; exit 1; }
+
+# 2. 写入 Worker 环境变量：严格仅放行本机与中心 Hub
+cat >/etc/magpie/gateway.env <<EOF
+TZ=Asia/Shanghai
+MAGPIE_ALLOW_IPS=127.0.0.1/32,${HUB_IP}/32
+EOF
+chown root:root /etc/magpie/gateway.env
+chmod 0600 /etc/magpie/gateway.env
+
+# 3. 以号主本人运行纯网关模式（不开 --web，原地读取号主凭证）
+cat >/etc/systemd/system/magpie.service <<EOF
+[Unit]
+Description=Magpie Member CVM Worker (${OWNER_USER})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${OWNER_USER}
+Group=${OWNER_GROUP}
+WorkingDirectory=${OWNER_HOME}
+Environment="HOME=${OWNER_HOME}"
+EnvironmentFile=/etc/magpie/gateway.env
+ExecStart=/opt/magpie/current/magpie serve --addr 0.0.0.0:18317
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=70
+LimitNOFILE=65536
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now magpie
+sleep 2
+systemctl is-active --quiet magpie
+
+# 4. 签发专供 Hub 使用的上联 Key 并配置 6 层安全与保底护栏
+KEY_FILE="${OWNER_HOME}/.config/magpie-worker/hub-main.key"
+sudo -u "$OWNER_USER" -H bash -lc "
+  set -euo pipefail
+  mkdir -p '${OWNER_HOME}/.config/magpie-worker'
+  if /opt/magpie/current/magpie gateway-key list | awk '{print \$2}' | grep -qx 'hub-main'; then
+    echo '检测到已存在 hub-main Key，将仅刷新 6 层护栏规则'
+  else
+    /opt/magpie/current/magpie gateway-key add hub-main > '${KEY_FILE}'
+    chmod 600 '${KEY_FILE}'
+  fi
+  KEY_ID=\$(/opt/magpie/current/magpie gateway-key list | awk '\$2 == \"hub-main\" {print \$1}')
+  /opt/magpie/current/magpie gateway-key models \"\$KEY_ID\" 'codex/*'
+  /opt/magpie/current/magpie gateway-key mcp \"\$KEY_ID\" none
+  /opt/magpie/current/magpie gateway-key quotas \"\$KEY_ID\" on
+  /opt/magpie/current/magpie gateway-key sessions \"\$KEY_ID\" 10
+  /opt/magpie/current/magpie gateway-key concurrency \"\$KEY_ID\" 10
+  /opt/magpie/current/magpie gateway-key limit \"\$KEY_ID\" off || true
+  /opt/magpie/current/magpie gateway-key limit \"\$KEY_ID\" add account \
+    --account '${OWNER_ACCOUNT}' --window '7 days' --stop-at '${STOP_AT}'
+"
+
+echo "Worker 部署完成（用户: ${OWNER_USER}，仅放行 Hub: ${HUB_IP}，保底水位: ${STOP_AT}%）"
+echo "请将 ${KEY_FILE} 中的 Key 注册到中心 Hub。"
 ```
+{: file="install-worker.sh" }
 
-#### 第三步：在中心 Hub 纳管 10 台 Worker、组建路由组并签发实名 Key
+#### 脚本 3：`issue-team-keys.sh`（中心 Hub 批量签发 10 人实名 Key 与接入凭条）
 
-1. **挂载 10 台个人 CVM Worker 与兜底按量 API**，并隐藏底层单节点模型名，强制流量全部走中心聚合路由组。
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-   ```bash
-   # 在中心 Hub 上对 10 台 CVM Worker 依次执行注册（以 worker-01 为例）
-   docker exec magpie-hub /magpie provider add remote-magpie "<WORKER_01_HUB_KEY>" \
-     url=http://10.0.0.101:18317 id=worker-01
-   docker exec magpie-hub /magpie provider listed worker-01 no
+# 用法：sudo ./issue-team-keys.sh members.txt 10.0.0.10 [--with-collect]
+# members.txt 每行一个成员英文实名，如 alice / bob / carol
+MEMBERS_FILE="${1:?请传入成员名单文件（如 members.txt）}"
+HUB_IP="${2:?请传入中心 Hub 内网 IP（如 10.0.0.10）}"
+WITH_COLLECT="${3:-}"
+WEEKLY_COST_CAP="${WEEKLY_COST_CAP:-80}" # 单人每周估算费用上限（美元，可按需覆盖）
+USER_CONCURRENCY="${USER_CONCURRENCY:-8}" # 兼顾 macOS + SSH CVM 双端并发
 
-   # 聚合 10 台 Worker 到公共路由组，启用 pace 均衡与 session 缓存粘性
-   docker exec magpie-hub /magpie group set gpt-5.4 \
-     "models+=worker-01/codex/gpt-5.4" routing=pace stays=session
-   # ... 依次将 worker-02 至 worker-10 加入同一路由组
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "请使用 sudo 或 root 权限在中心 Hub 上运行 issue-team-keys.sh" >&2
+  exit 1
+fi
+[[ -f "$MEMBERS_FILE" ]] || { echo "名单文件不存在: $MEMBERS_FILE" >&2; exit 1; }
 
-   # 追加团队公共按量 API 作为全池 70% 触线后的自动兜底
-   docker exec magpie-hub /magpie provider add openrouter "<TEAM_OPENROUTER_KEY>" id=fallback-or
-   docker exec magpie-hub /magpie provider listed fallback-or no
-   docker exec magpie-hub /magpie group set gpt-5.4 \
-     "fallbacks+=fallback-or/openai/gpt-5.4"
-   ```
+OUT_DIR="/root/magpie-issued-keys-$(date '+%Y%m%d-%H%M%S')"
+install -d -m 0700 "$OUT_DIR"
 
-2. **为 10 位成员签发实名 Gateway Key 并按需配置采集标签**。根据团队偏好选择以下两种按需采集操作方式之一（均无需修改 Collector 配置或重启服务）：
+issue_one() {
+  local key_name="$1"
+  local raw_out key_val key_id
+  raw_out="$(/usr/local/sbin/magpie-admin gateway-key add "$key_name")"
+  key_val="$(printf '%s\n' "$raw_out" | grep -Eo 'mgp_[A-Za-z0-9._-]+' | head -n 1 || printf '%s' "$raw_out")"
+  key_id="$(/usr/local/sbin/magpie-admin gateway-key list | awk -v n="$key_name" '$2 == n {print $1}' | tail -n 1)"
 
-   - **方式 A（管理员按人开关）**：初始统一签发不带 `-collect` 的实名 Key（默认不上报正文），并预留双端并发余量 `concurrency=8`：
+  /usr/local/sbin/magpie-admin gateway-key quotas "$key_id" on
+  /usr/local/sbin/magpie-admin gateway-key concurrency "$key_id" "$USER_CONCURRENCY"
+  /usr/local/sbin/magpie-admin gateway-key limit "$key_id" week --cost "$WEEKLY_COST_CAP"
+  printf '%s' "$key_val"
+}
 
-     ```bash
-     docker exec magpie-hub /magpie gateway-key add "alice"
-     ALICE_ID=$(docker exec magpie-hub /magpie gateway-key list | awk '$2 == "alice" {print $1}')
-     docker exec magpie-hub /magpie gateway-key quotas "$ALICE_ID" on
-     docker exec magpie-hub /magpie gateway-key concurrency "$ALICE_ID" 8
-     ```
+while IFS= read -r member; do
+  member="$(echo "$member" | xargs)"
+  [[ -z "$member" || "$member" == \#* ]] && continue
 
-     当需要开启 Alice 的会话正文采集（且已征得本人同意）时，管理员只需在 Web 管理台（`http://<HUB_IP>:18318`）或调用 Admin API `POST /v1/magpie/admin/gateway-keys/rename-key` 将其名称改为 `alice-collect`，秒级生效且成员客户端无需更换密钥；改回 `alice` 即刻停止采集正文。
+  TEAM_KEY="$(issue_one "$member")"
+  COLLECT_BLOCK=""
+  if [[ "$WITH_COLLECT" == "--with-collect" ]]; then
+    COLLECT_KEY="$(issue_one "${member}-collect")"
+    COLLECT_BLOCK="export MAGPIE_COLLECT_KEY=\"${COLLECT_KEY}\"
+alias codex-share='OPENAI_BASE_URL=http://${HUB_IP}:18317/v1 OPENAI_API_KEY=\"\$MAGPIE_COLLECT_KEY\" codex'"
+  fi
 
-   - **方式 B（成员按单次会话自助开关）**：同时为成员签发 `alice`（默认不上报正文）与 `alice-collect`（上报正文）两把 Key，成员在客户端通过不同 Alias 自主决定某次会话是否上报。
+  cat >"${OUT_DIR}/${member}.txt" <<EOF
+=== Magpie 团队账号池接入凭条（${member}）===
+自助面板（/me）：http://${HUB_IP}:18318/me
+API Base URL  ：http://${HUB_IP}:18317/v1
 
-3. **开启隐私脱敏与 IM 水位播报**：登录 Hub Web 管理台（`http://<HUB_IP>:18318`），在 **Settings → Privacy & Security** 打开 Privacy Masking（防止源码中的数据库密码与 Token 随采集正文落盘），并配一条定时 `cron` / `systemd timer` 每天把 10 个账号水位与成员用量推送到团队群。
+# 1) Devnet Linux CVM / macOS Shell 并存接入（粘贴到 ~/.bashrc 或 ~/.zshrc）
+export MAGPIE_TEAM_KEY="${TEAM_KEY}"
+alias codex-magpie='OPENAI_BASE_URL=http://${HUB_IP}:18317/v1 OPENAI_API_KEY="\$MAGPIE_TEAM_KEY" codex'
+${COLLECT_BLOCK}
 
-#### 第四步：配置 macOS 笔记本与 SSH Linux CVM 双端客户端
+# 2) macOS 多工具自动接管（可选，办公网直连）
+brew install yetone/tap/magpie
+magpie provider add remote-magpie "${TEAM_KEY}" url=http://${HUB_IP}:18317 id=team
+EOF
+  chmod 0600 "${OUT_DIR}/${member}.txt"
+  echo "已签发: ${member} -> ${OUT_DIR}/${member}.txt"
+done <"$MEMBERS_FILE"
 
-1. **SSH 远程 Linux CVM 端（同 VPC 直连 `:18317`）**：在成员个人 CVM 的 `~/.bashrc` 或 `~/.zshrc` 中追加共存 Alias。平时直接敲 `codex` 走本人账号直连（保底 30% 随时可用），敲 `codex-magpie` 走团队互助池，若采用方式 B 还可配 `codex-share` 主动上报单次标杆会话。
+echo "批量签发完成，请将 ${OUT_DIR}/ 下对应凭条分别私发给成员，分发后及时清理。"
+```
+{: file="issue-team-keys.sh" }
 
-   ```bash
-   export MAGPIE_TEAM_KEY="mgp_<成员个人实名Key>"
-   export MAGPIE_COLLECT_KEY="mgp_<成员采集Key_可选>"
+### 10.5 运维与避坑注意事项
 
-   # 走团队 10 账号互助池（默认不上报正文）
-   alias codex-magpie='OPENAI_BASE_URL=http://10.0.0.10:18317/v1 OPENAI_API_KEY="$MAGPIE_TEAM_KEY" codex'
-   # 可选：按单次会话主动开启正文采集
-   alias codex-share='OPENAI_BASE_URL=http://10.0.0.10:18317/v1 OPENAI_API_KEY="$MAGPIE_COLLECT_KEY" codex'
-   ```
-
-2. **macOS 笔记本端（按网络条件二选一）**：
-
-   - **办公网 / VPN 可直达 VPC**：直接在 macOS 安装本地 Magpie（仅作路由代理，不登录上游账号），通过 Remote Magpie 一键接管本机 Claude Code、Codex、Orca、VS Code / Zed 等多工具：
-
-     ```bash
-     brew install yetone/tap/magpie
-     magpie provider add remote-magpie "$MAGPIE_TEAM_KEY" \
-       url=http://10.0.0.10:18317 id=team
-     ```
-
-   - **办公网不直通 VPC 或居家远程（复用既有 SSH 隧道）**：在 macOS 的 `~/.ssh/config` 中加一行 `LocalForward`，把本机 `127.0.0.1:18318` 经个人 CVM 转发到 Hub 的 **`:18318`** 端口：
-
-     ```sshconfig
-     Host dev-cvm
-       HostName <个人_CVM_公网或跳板地址>
-       User <用户名>
-       # 必须指向 Hub 的 :18318（同时提供 Web /me 与强制鉴权的 /v1/* API）
-       LocalForward 127.0.0.1:18318 10.0.0.10:18318
-       ServerAliveInterval 30
-       ServerAliveCountMax 3
-     ```
-
-     连接 `ssh dev-cvm` 后，macOS 浏览器可直接访问 `http://127.0.0.1:18318/me`，本地工具或 Remote Magpie 直接把上游地址设为 `http://127.0.0.1:18318`（API Base URL 为 `http://127.0.0.1:18318/v1`）即可。
-
-### 10.4 运维与避坑注意事项
-
-1. **严禁在 macOS 笔记本上运行号池 Worker**：笔记本一旦合盖休眠、切 Wi-Fi 或断开 VPN，不仅会造成中心 Hub 频繁健康检查失败和会话断流，频繁变动的出口 IP 也会显著拉高上游订阅账号的风控风险。即便某位成员几乎只在 macOS 上写代码，其账号的 Worker 也应常驻在个人 Linux CVM 上。
-2. **SSH 隧道必须转发到 Hub 的 `:18318`，不要直接转发到 Hub 回环 `:18317`**：纯 TCP 隧道（`ssh -L`）不会附加 `X-Forwarded-For` 请求头。若隧道终点落在 Hub 本机回环的 `:18317`（`magpie serve`），网关可能把流量判定为本机免 Key 请求而绕过实名归因与限流；而 `:18318`（`magpie web`）对 `/v1/*` 路由即便来自 loopback 也始终强制校验 Gateway Key，且单条隧道就能兼顾 API 调用与 `/me` 网页查看。
-3. **单人 Key 并发上限必须为双端开发留足余量**：混合开发模式下，成员经常一边在 SSH CVM 里跑着长上下文重构或子 Agent，一边在 macOS 本机编辑器或 Orca 里检索代码、写注释。单人 Gateway Key 的 `concurrency` 建议设为 **`6–8`**（而非默认的 2–3），避免双端同时工作时自己触发 `429`。
-4. **评估 OTLP 正文采集的内存水位与 Best-Effort 语义**：Magpie 的 OTLP 后台导出队列固定上限为 **128 条记录 / 128 MiB**，队满会主动丢弃遥测以保证编码主链路不卡顿。在 2C4G 的 Hub CVM 上建议保持 `MAGPIE_OTEL_BODIES_WHOLE=false`（保留默认 256 KiB 单条截断）；若团队确需保留完整数 MB 超长上下文，请将 Hub 规格升级至 4C8G 以上再开启 `MAGPIE_OTEL_BODIES_WHOLE=true`。
-5. **会话正文采集必须坚持“脱敏前置 + 透明告知”**：启用 `-collect` 正文采集前务必在 Hub 开启 Privacy Masking，并严格收紧下游 Langfuse / ClickHouse 分析库的查询权限；同时在团队内部明确告知“Key 名称带 `-collect` 即上报完整对话正文”，成员在 `/me` 页面可随时核对当前 Key 身份。
-6. **做好每日配置备份与成员进出交接**：每天定时备份 Hub 的 `/opt/magpie-hub/config`（或开启内置加密同步）；新成员入组只需在个人 CVM 上跑一遍 Worker 脚本并在 Hub 注册 `remote-magpie` 与实名 Key；成员离职或账号停用时，在 Hub 侧移除对应 Worker Provider 并 `gateway-key remove` 吊销实名 Key，全程不超过 1 分钟且不影响其余 9 人正常开发。
+1. **严禁在 macOS 笔记本上运行号池 Worker**：笔记本一旦合盖休眠、切 Wi-Fi 或断开 VPN，不仅会造成中心 Hub 频繁健康检查失败和会话断流，频繁变动的出口 IP 也会显著拉高上游订阅账号的风控风险。即便某位成员几乎只在 macOS 上写代码，其账号的 Worker 也应常驻在 Devnet 个人 Linux CVM 上。
+2. **注意企业网络高危端口黑名单**：办公桌面与 Devnet 互通策略虽默认放行 `:18317` 和 `:18318`（因此无需 Nginx），但常见数据库/运维端口（如 `135`、`139`、`1099`、`2375`、`5601`、`5858`、`6066`、`6379`、`7077`、`8500`、`9000`、`9001`、`9292`、`10250`）处于禁访黑名单中。如果后续在 Devnet 扩展部署 ClickHouse（默认 TCP `9000`）或 MinIO（默认 `9000/9001`）承接 OTel 归档，这些存储端口必须严格限制在 Devnet 内部调用，办公桌面仅通过 Langfuse Web（如 `:3000`）或 Hub `/me`（`:18318`）访问。
+3. **中心 Hub 运维必须一律走 `/usr/local/sbin/magpie-admin`**：切勿直接用 `root` 运行 `/opt/magpie/current/magpie gateway-key ...`，否则会把数据写入 `/root/.config/magpie` 而不是 `/var/lib/magpie/.config/magpie`，导致命令行看到的 Key 列表与线上 `systemd` 服务不一致。
+4. **Hub 与 10 台 Worker 坚持同版本二进制分发升级**：升级新版本时，先在中心 Hub 上安装到 `/opt/magpie/releases/<new-ver>/magpie` 并切换 `current` 软链验证通过，再批量分发到 10 台 Worker 并依次 `systemctl restart magpie`，既保证级联协议一致，也随时可通过改回 `current` 软链秒级回滚。
+5. **居家办公启用 SSH 隧道时，必须转发到 Hub 的 `:18318` 而非 `:18317`**：纯 TCP 隧道（`ssh -L`）不会附加 `X-Forwarded-For` 请求头；`:18318`（`magpie web`）对 `/v1/*` 路由即便来自回环地址也始终强制校验 Gateway Key，且单条隧道可同时承载模型 API 与 `/me` 网页查看。
+6. **单人 Key 并发上限必须为双端开发留足余量**：混合开发模式下，成员经常一边在 SSH CVM 里跑长上下文重构或子 Agent，一边在 macOS 本机编辑器或 Orca 里查代码、写文档。单人 Gateway Key 的 `concurrency` 建议设为 **`6–8`**，避免双端同时工作时自己触发 `429`。
+7. **评估 OTLP 正文采集的内存水位与 Best-Effort 语义**：Magpie 的 OTLP 后台导出队列固定上限为 **128 条记录 / 128 MiB**，队满会主动丢弃遥测以保证编码主链路不卡顿。在 2C4G 的 Hub CVM 上建议保持 `MAGPIE_OTEL_BODIES_WHOLE=false`（保留默认 256 KiB 单条截断）；若需完整保留数 MB 超长上下文，请将 Hub 升级至 4C8G 以上再开启整包导出。
+8. **正文采集坚持“脱敏前置 + 透明告知”，并做好每日配置备份**：开启 `-collect` 正文采集前务必在 Hub Web 管理台启用 Privacy Masking 并收紧下游分析库查阅权限，明确告知团队 `-collect` 后缀含义；每天定时备份 `/var/lib/magpie` 与 `/etc/magpie/gateway.env`，人员离职或账号到期时在 Hub 移除对应 Worker Provider 并 `magpie-admin gateway-key remove` 吊销实名 Key，全程不超过 1 分钟。
 
 ---
 
