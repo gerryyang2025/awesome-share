@@ -2,7 +2,7 @@
 layout: post
 title:  "English Reading"
 date:   2019-06-01 11:12:00 +0800
-last_modified_at: 2026-04-03 14:20:02 +0800
+last_modified_at: 2026-12-31 15:43:52 +0800
 categories: 英语学习
 tags:
   - 英语学习
@@ -2071,6 +2071,111 @@ We wish every knowledge contributor and sharer a happy Teachers' Day and a fruit
 * anew /əˈnjuː/
   + ADV If you do something **anew**, you do it again, often in a different way from before. 重新地
     - She's ready to **start anew**. 她准备好重新来过。
+
+
+
+# Dare to Change. Dare to Discover. Dare to Create. (去改变，去发现，去创造)
+
+## 英文范文
+
+Dear Colleagues,
+
+We're in the final days of a remarkable year. AI is transforming our businesses and workflows **at an unprecedented pace**. **In the face of** tough competition and a difficult market, we **embraced change** together. Our core businesses **strove against market headwinds** to deliver steady growth, while our new AI businesses overcame early-stage challenges to achieve critical technological and product breakthroughs.
+
+Across our teams, a growing number of AI-native products are emerging. We are thrilled at how many of us are **pushing beyond our comfort zone** to learn new AI technologies, **rewrite the old playbook**, and **turn the once-impossible into reality**. To every one of you who **took these leaps**: thank you. It is your courage and creativity that give us the confidence to **go all-in on** crafting our AI future.
+
+Of course, 2026 wasn't perfect. As we **navigate this AI transformation**, past successes can sometimes limit our ability to imagine new possibilities. To address this limitation, our management team must urgently reflect and adapt in areas including: How do we back great ideas faster? How do we **bring out the best in** our most creative minds? How do we build an organization with the **agility** to **thrive** in the AI era? **True confidence does not come from being infallible, but from intellectual humility toward the unknown, clear-sightedness about our shortcomings, and the courage to constantly reinvent ourselves.**
+
+This is not only a technological revolution, but also a new era of human creativity. Over the past decades, we have focused on connecting people to each other and to the world. Now we have the opportunity to put knowledge, intelligence, and creative power **within everyone's reach**. **This evolution from connectivity for all to intelligence for all—empowering more people to change their lives and shape their futures—is our new, era-defining mission.**
+
+**First: we are fully committed to building AI that benefits everyone.**
+
+We are dedicated to building a world-class AI business. We **endeavor to** create **human-centric AI** that is **empathetic**, trustworthy, and powered by human judgment and creativity, not AI that **supercharges algorithm-driven addiction** or reduces independent thinking. We want to **break down the barriers** that keep AI **out of reach**, making it accessible for industries, customers, and partners alike. **We want to build AI that amplifies human potential.** This won't be easy, but early breakthroughs in our models and products have **put us on the right path**.
+
+**Second: we will position each of our core businesses at the forefront of the AI revolution.**
+
+AI is not exclusive to new ventures—it is a historic opportunity for every business. Instead of merely using AI to do old tasks faster, we must have the courage to **reimagine our businesses**, **uncover unmet needs**, create new experiences, and **unlock untapped markets**. By continually improving ourselves, transforming our organizations, and upgrading our technology, we can turn **productivity gains** for individuals into **major leaps** for the entire company, freeing some of our best minds and resources to focus on **new frontiers**. AI should empower each of us to expand our capabilities and bring out the best from our imagination and wisdom.
+
+**Third: we will compete as one team, uniting our strengths to revitalize the entire company.**
+
+We do not want to build a separate AI company inside our organization. Our vision is to upgrade the company as a whole into a more creative organization for the new era. Our core businesses and new AI businesses are parts of a whole—they strengthen each other and **evolve together**. The technologies, products, user base, use cases, and ecosystems we have built over the years are our unique advantages. Only together, through close collaboration and working as one team, can we **translate these advantages into long-term success** in the AI era.
+
+To become the creators of a new world, let's begin by **reinventing ourselves**. It is natural to feel anxious and uncertain when facing the unknown. But we must not lose confidence in ourselves just because the world we know is changing, nor can we **sit back and wait** for our colleagues to provide answers. **Stay curious, keep learning, and take bold action. As we explore, leave space for failure.** Not everything will work, but trying new things boldly is the only way we can find our way forward and build a brighter future.
+
+While we navigate this period of **profound change**, we should also **stay true to our core values** of "Integrity, Proactivity, Collaboration, and Creativity." Pursuing those values means having the courage to face reality, **push past our limits**, support each other, and ultimately **make meaningful differences**.
+
+Our management team must **set an example** by **breaking down organizational silos**, reducing unnecessary hierarchies and processes, and allowing technology, knowledge, talent, and resources to **flow freely**. This flexibility will ensure that great ideas quickly gain support and that our top talent can work together to **tackle our highest-impact challenges**.
+
+This time last year, we announced our intention: **"Venture into the new world, rise to new challenges, and create lasting value!"** Now that new world is right before us. **May we possess the curiosity of entrepreneurs, the courage of explorers, and the passion of creators—to change, to discover, and to create.**
+
+Let us **become better versions of ourselves**, build a more intelligent and stronger organization together, and contribute our efforts to realizing a better world.
+
+## 中文参考
+
+各位伙伴：
+
+2027年即将到来，祝所有伙伴与家人们新年快乐，万事如意！
+
+2026年，AI以前所未有的速度和深度重塑着世界，我们也经受了来自市场与竞争的多重考验。面对挑战，我们迎难而上、主动求变，核心业务在消费承压的环境下实现稳步增长，展现出强大的韧性与生命力；AI新业务更是在艰难的创业中突围而出，在技术与产品上赢得关键性突破。
+
+过去一年，令人欣慰的不仅仅是业务的成绩和突破，我们还看到越来越多的伙伴走出熟悉的领域，学习AI新技术，挑战既有的经验，把曾经的不可能变成现实。感谢每一位敢于突破自我的同事，是你们让我们在迈向AI新时代的进程中，更有底气和信心投资未来。
+
+回望2026年，为大家感到骄傲的同时，我们也看到了自身进步的空间。面对前所未有的变化，过去成功的经验，有时会限制我们对新事物的想象力。如何让好的想法更快得到支持，让优秀的人才更充分地释放创造力，让组织跟上技术进化的速度，是管理团队首先需要思考和改变的。**真正的自信，不是相信自己永远正确，而是始终保持对未知的谦逊、对错误的坦诚，以及不断超越自己的勇气。**
+
+我们正在经历的，不只是一次技术革命，更是一次人类创造力的解放。多年来，我们努力降低人与人、人与世界连接的门槛。今天，我们有机会进一步降低人们获取知识、运用智能和实现创造的门槛。**从连接的普惠走向智能的普惠，让更多人拥有改变自己、创造未来的能力，这是时代赋予我们的新机遇，也是我们的新使命。**
+
+**第一，坚定发展AI新业务，让智能造福更多的人。**
+
+建立世界一流的AI业务是一场艰苦的创业，需要巨大的投入，也需要面对诸多不确定性。但我们坚信，这是一件值得我们全力以赴的事。AI能够变得多么强大，令人期待；但更值得我们期待的是，在AI的帮助下，人能够变得多么强大。
+
+我们要做以人为本的AI——有温度、值得信赖、能够激发人的判断力与创造力，而不是让人放弃独立思考、沉迷于算法的世界。我们要做拆掉门槛的人，让智能成为每个人都能拥有的能力，并赋能千行百业，让客户和生态伙伴共享技术进步的红利。
+
+经历了早期的艰难探索，我们在模型能力和产品创新上迎来了突破。面对世界级的竞争，我们要坚定投入、加速创新，在核心技术和产品能力上追求更极致的体验，探索可持续的商业模式，让技术向善在AI时代真正落地。
+
+**第二，让所有核心业务站在AI革命的最前线，开启新一轮创业。**
+
+AI不是新业务独有的机会，而是公司所有业务共同面对的历史性机遇。我们不能仅满足于用新技术把过去的事情做得更好、更快，更要敢于用新技术重新想象我们的业务，发现新的需求，创造新的体验，开辟新的市场。通过自我提升、组织重构和科技升级，我们要将个人生产力的跃升转化为组织生产力的突破，追求极致的效率，释放更多优秀人才和资源，投入新的探索与创造。
+
+无论你刚刚加入团队，还是已经与公司共同成长多年，都有机会借助AI突破自己的能力边界，让年轻人的想象力和多年积累的经验与智慧共同焕发新的生命力。每一个成熟业务都应该成为新的创业阵地，我们每个人都应该成为AI时代的创造者。
+
+**第三，以联合作战凝聚整体优势，让整个公司在AI时代获得新生。**
+
+我们发展AI，不是为了在内部再造一家AI公司，而是为了让整个公司成为AI时代更具创造力的组织。核心业务与AI新业务，不是两支各自奔跑、单打独斗的队伍，而是彼此赋能、共同进化的整体。我们要让每一个业务的突破，都成为整个公司的能力；让每一个团队的成功，都为其他团队打开新的可能。
+
+多年来积累的技术、产品、用户、场景和产业生态，是我们在AI时代的独特优势。只有大家真正协同起来，这些优势才能转化为我们的整体竞争力。
+
+要成为新世界的创造者，首先要从改变我们自己开始。面对未知，我们难免有焦虑和不安。但我们不必因为熟悉的世界正在改变，就否定自己的价值，或者坐等答案出现。**保持好奇，主动学习，勇敢动手，允许探索中的失败**，在创造中长出面向未来的新能力，找到通往未来的路。
+
+越是在变革的时代，我们越要坚守核心价值观“正直、进取、协作、创造”：敢于面对真实，勇于超越自己，乐于相互托举，敢于创造不同。
+
+管理团队要率先改变，打破组织壁垒，减少不必要的层级和流程，让技术、知识、人才和资源充分流动，让一线的好想法更快获得支持，让优秀的人跨越组织边界，共同解决最有价值的问题。
+
+去年，我们说：**“到新的世界去，解决新的问题，创造全新的价值。”**今天，新世界就在眼前。**愿我们始终拥有创业者的好奇、探索者的勇气和创造者的热情，去改变，去发现，去创造！**
+
+成为更好的自己，一起打造一个更强、更智慧的组织，为一个更好的世界贡献我们的力量。
+
+## 重点词汇与表达
+
+* **at an unprecedented pace**：以前所未有的速度（`unprecedented` /ʌnˈpresɪdentɪd/ adj. 前所未有的）
+* **strive against market headwinds**：顶住市场逆风、逆势奋进（`strive` /straɪv/ v. 努力，奋斗，过去式 `strove`；`headwind` /ˈhedwɪnd/ n. 逆风，阻力）
+* **push beyond one's comfort zone**：走出舒适区，突破熟悉的领域
+* **rewrite the old playbook**：打破既有经验、改写旧打法（`playbook` n. 惯用策略，规则手册）
+* **go all-in on sth.**：全力以赴投入某事
+* **agility** /əˈdʒɪləti/：n. 敏捷性，灵活应变能力
+* **infallible** /ɪnˈfæləbl/：adj. 绝对正确的，永不犯错的
+* **intellectual humility**：智识上的谦逊（对未知保持谦卑与敬畏）
+* **clear-sightedness**：清醒的认知，明察秋毫
+* **reinvent oneself**：重塑自我，自我革新
+* **within everyone's reach** / **out of reach**：触手可及 / 遥不可及
+* **endeavor to do sth.**：竭力去做某事（`endeavor` /ɪnˈdevə(r)/ v. 努力，尽力）
+* **human-centric** / **empathetic** /ˌempəˈθetɪk/：以人为本的 / 有温度的、具同理心的
+* **amplify human potential**：放大人类潜能（`amplify` /ˈæmplɪfaɪ/ v. 放大，增强）
+* **at the forefront of**：站在……的最前沿
+* **uncover unmet needs** / **unlock untapped markets**：发掘未被满足的需求 / 开辟尚未开发的市场（`untapped` /ˌʌnˈtæpt/ adj. 未开发的，未利用的）
+* **revitalize** /ˌriːˈvaɪtəlaɪz/：v. 使重获新生，使恢复活力
+* **break down organizational silos**：打破组织壁垒/部门墙（`silo` /ˈsaɪləʊ/ n. 孤岛，条块分割的部门）
+* **tackle highest-impact challenges**：攻克最具价值的挑战（`tackle` v. 着手解决，应对）
+* **rise to new challenges**：迎接新挑战
 
 
 
