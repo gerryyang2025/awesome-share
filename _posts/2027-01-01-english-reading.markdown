@@ -1,8 +1,9 @@
 ---
 layout: post
-title:  "English Reading"
-date:   2019-06-01 11:12:00 +0800
-last_modified_at: 2026-12-31 17:21:49 +0800
+title:  "English Reading：英文精读与双语范文集"
+date:   2027-01-01 11:19:28 +0800
+last_modified_at: 2027-01-01 11:19:28 +0800
+description: "精选英文外刊精读与职场双语范文，附重点表达标注与词汇提炼。"
 categories: 英语学习
 tags:
   - 英语学习
@@ -11,7 +12,7 @@ tags:
 * Do not remove this line (it will not be displayed)
 {:toc}
 
-> 本文仅保留英文阅读与双语范文。日常单词、短语、查词工具与词义辨析笔记已拆分至 [English Vocabulary]({% post_url 2026-12-31-english-vocabulary %})。
+> 本文仅保留英文阅读与双语范文。日常单词、短语、查词工具与词义辨析笔记已拆分至 [English Vocabulary：日常英语词汇、短语与词义辨析笔记]({% post_url 2027-01-01-english-vocabulary %})。
 {: .prompt-info }
 
 # 流利阅读

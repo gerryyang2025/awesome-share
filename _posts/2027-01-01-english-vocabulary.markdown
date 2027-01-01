@@ -1,9 +1,9 @@
 ---
 layout: post
-title:  "English Vocabulary"
-date:   2026-12-31 17:21:49 +0800
-last_modified_at: 2026-12-31 17:21:49 +0800
-description: "日常英语词汇、常用短语、查词工具与词义辨析笔记。"
+title:  "English Vocabulary：日常英语词汇、短语与词义辨析笔记"
+date:   2027-01-01 11:19:28 +0800
+last_modified_at: 2027-01-01 11:19:28 +0800
+description: "日常英语查词工具、高频短语、柯林斯双解词典笔记与易混词义辨析。"
 categories: 英语学习
 tags:
   - 英语学习
@@ -12,7 +12,7 @@ tags:
 * Do not remove this line (it will not be displayed)
 {:toc}
 
-> 本文收纳日常查词工具、常用短语、柯林斯词典笔记与词义辨析。配套英文阅读与双语范文见 [English Reading]({% post_url 2019-06-01-english-reading %})。
+> 本文收纳日常查词工具、常用短语、柯林斯词典笔记与词义辨析。配套英文阅读与双语范文见 [English Reading：英文精读与双语范文集]({% post_url 2027-01-01-english-reading %})。
 {: .prompt-info }
 
 # Tools
